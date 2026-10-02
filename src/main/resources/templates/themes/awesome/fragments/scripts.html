@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<!-- 主题交互脚本(内联,静态发布自带):
+     1) 页头滚动状态 + 滚动进度条
+     2) 移动端全屏菜单
+     3) 首页 Hero 轮播(IntersectionObserver 暂停、hover/focus 暂停、reduced-motion 停)
+     4) 滚动入场 reveal
+     尊重 prefers-reduced-motion。 -->
+<th:block th:fragment="scripts">
+<script>
+(function () {
+    var header = document.querySelector('.site-header');
+    var progress = document.querySelector('.scroll-progress');
+    var toggle = document.querySelector('.nav-toggle');
+    var overlay = document.querySelector('.menu-overlay');
+
+    function onScroll() {
+        var y = window.scrollY || document.documentElement.scrollTop;
+        if (header) header.classList.toggle('scrolled', y > 40);
+        if (progress) {
+            var h = document.documentElement.scrollHeight - window.innerHeight;
+            progress.style.width = (h > 0 ? (y / h) * 100 : 0) + '%';
+        }
+    }
+    window.addEventListener('scroll', onScroll, { passive: true });
+    onScroll();
+
+    /* mobile menu */
+    if (toggle && overlay) {
+        function closeMenu() { overlay.classList.remove('open'); document.body.classList.remove('menu-open'); toggle.setAttribute('aria-expanded', 'false'); }
+        toggle.addEventListener('click', function () {
+            var open = overlay.classList.toggle('open');
+            document.body.classList.toggle('menu-open', open);
+            toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+        });
+        overlay.querySelectorAll('a').forEach(function (a) { a.addEventListener('click', closeMenu); });
+        document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeMenu(); });
+    }
+
+    /* hero carousel */
+    var hero = document.querySelector('.hero-stage');
+    if (hero) {
+        var slides = Array.prototype.slice.call(hero.querySelectorAll('.hero-slide'));
+        var dots = Array.prototype.slice.call(document.querySelectorAll('.hero-dot'));
+        var prev = document.querySelector('.hero-arrow.prev');
+        var next = document.querySelector('.hero-arrow.next');
+        var idx = 0;
+        var timer = null;
+        var reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
+        function show(i) {
+            idx = (i + slides.length) % slides.length;
+            slides.forEach(function (s, n) { s.classList.toggle('active', n === idx); });
+            dots.forEach(function (d, n) { d.classList.toggle('active', n === idx); });
+        }
+        function start() { stop(); if (reduced.matches) return; timer = setInterval(function () { show(idx + 1); }, 6000); }
+        function stop() { if (timer) { clearInterval(timer); timer = null; } }
+        dots.forEach(function (d, n) { d.addEventListener('click', function () { show(n); start(); }); });
+        if (prev) prev.addEventListener('click', function () { show(idx - 1); start(); });
+        if (next) next.addEventListener('click', function () { show(idx + 1); start(); });
+        hero.addEventListener('pointerenter', stop);
+        hero.addEventListener('pointerleave', start);
+        hero.addEventListener('focusin', stop);
+        hero.addEventListener('focusout', start);
+        document.addEventListener('visibilitychange', function () { document.hidden ? stop() : start(); });
+        if ('IntersectionObserver' in window) {
+            new IntersectionObserver(function (e) { e[0].isIntersecting ? start() : stop(); }).observe(hero);
+        } else { start(); }
+        reduced.addEventListener('change', function () { reduced.matches ? stop() : start(); });
+        show(0); start();
+    }
+
+    /* scroll reveal */
+    if ('IntersectionObserver' in window && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        var io = new IntersectionObserver(function (entries) {
+            entries.forEach(function (en) { if (en.isIntersecting) { en.target.classList.add('in'); io.unobserve(en.target); } });
+        }, { threshold: 0.12, rootMargin: '0px 0px -8% 0px' });
+        document.querySelectorAll('.reveal, .stagger').forEach(function (el) { io.observe(el); });
+    } else {
+        document.querySelectorAll('.reveal, .stagger').forEach(function (el) { el.classList.add('in'); });
+    }
+})();
+</script>
+</th:block>
+</html>

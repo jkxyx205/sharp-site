@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html th:lang="${currentLanguage}" th:dir="${currentLanguage == 'ar-SA' ? 'rtl' : 'ltr'}" xmlns:th="http://www.thymeleaf.org" class="no-js">
+<head th:replace="~{themes/__${themeId}__/fragments/head :: head(pageTitle=${pageTitle}, pageDescription=${pageDescription}, pageKeywords=${pageKeywords}, canonical=${canonical}, robots=${robots}, siteName=${siteName})}"></head>
+<body>
+<header th:replace="~{themes/__${themeId}__/fragments/header :: header(siteName=${siteName}, active='index')}"></header>
+
+<!-- HERO CAROUSEL -->
+<section class="hero">
+    <div class="hero-bg" aria-hidden="true"></div>
+    <div class="container hero-stage">
+        <!-- slide 1: vacuum -->
+        <div class="hero-slide active">
+            <div class="hero-text">
+                <span class="eyebrow" th:text="#{home.hero.label}">LYHOTEC / Engineered in-house</span>
+                <h1 class="h-display" th:text="#{home.hero.title}">Cleaning power, engineered to one standard.</h1>
+                <p class="hero-sub" th:text="#{home.hero.subtitle}">One motor platform, three product lines.</p>
+                <div class="hero-cta">
+                    <a class="btn btn-solid" th:href="@{${localePrefix + '/products'}}" th:text="#{home.hero.cta1}">Explore products</a>
+                    <a class="btn" th:href="@{${localePrefix + '/about'}}" th:text="#{home.hero.cta2}">About the motor</a>
+                </div>
+            </div>
+            <div class="hero-visual">
+                <span class="hero-cat-pill" th:text="#{cat.vacuum.name}">Vacuum cleaners</span>
+                <th:block th:replace="~{themes/__${themeId}__/fragments/illustrations :: vacuum}"></th:block>
+            </div>
+        </div>
+        <!-- slide 2: fabric cleaner -->
+        <div class="hero-slide">
+            <div class="hero-text">
+                <span class="eyebrow" th:text="#{home.hero.label}">LYHOTEC / Engineered in-house</span>
+                <h1 class="h-display" th:text="#{home.hero.title2}">Deep clean, woven into the same core.</h1>
+                <p class="hero-sub" th:text="#{home.hero.subtitle2}">Heated spray and extraction on the same motor platform.</p>
+                <div class="hero-cta">
+                    <a class="btn btn-solid" th:href="@{${localePrefix + '/products'}}" th:text="#{home.hero.cta1}">Explore products</a>
+                    <a class="btn" th:href="@{${localePrefix + '/about'}}" th:text="#{home.hero.cta2}">About the motor</a>
+                </div>
+            </div>
+            <div class="hero-visual">
+                <span class="hero-cat-pill" th:text="#{cat.fabric.name}">Fabric cleaning machines</span>
+                <th:block th:replace="~{themes/__${themeId}__/fragments/illustrations :: fabricCleaner}"></th:block>
+            </div>
+        </div>
+        <!-- slide 3: leaf blower -->
+        <div class="hero-slide">
+            <div class="hero-text">
+                <span class="eyebrow" th:text="#{home.hero.label}">LYHOTEC / Engineered in-house</span>
+                <h1 class="h-display" th:text="#{home.hero.title3}">Moving air, engineered precisely.</h1>
+                <p class="hero-sub" th:text="#{home.hero.subtitle3}">Cordless blowers from the same motor platform.</p>
+                <div class="hero-cta">
+                    <a class="btn btn-solid" th:href="@{${localePrefix + '/products'}}" th:text="#{home.hero.cta1}">Explore products</a>
+                    <a class="btn" th:href="@{${localePrefix + '/about'}}" th:text="#{home.hero.cta2}">About the motor</a>
+                </div>
+            </div>
+            <div class="hero-visual">
+                <span class="hero-cat-pill" th:text="#{cat.blower.name}">Leaf blowers</span>
+                <th:block th:replace="~{themes/__${themeId}__/fragments/illustrations :: blower}"></th:block>
+            </div>
+        </div>
+    </div>
+    <button class="hero-arrow prev" aria-label="Previous">‹</button>
+    <button class="hero-arrow next" aria-label="Next">›</button>
+    <div class="hero-dots" role="tablist" aria-label="Hero slides">
+        <button class="hero-dot active" aria-label="Slide 1"></button>
+        <button class="hero-dot" aria-label="Slide 2"></button>
+        <button class="hero-dot" aria-label="Slide 3"></button>
+    </div>
+</section>
+
+<!-- STATS STRIP -->
+<section class="section-sm" style="padding-top:0">
+    <div class="container">
+        <div class="hero-stats stagger" style="border-top:none;padding-top:0">
+            <div class="hero-stat"><div class="n">125,000</div><div class="l" th:text="#{about.stats.motor}">High-speed motor</div></div>
+            <div class="hero-stat"><div class="n">200+</div><div class="l" th:text="#{about.stats.patents}">Granted patents</div></div>
+            <div class="hero-stat"><div class="n">14</div><div class="l" th:text="#{about.stats.countries}">Markets served</div></div>
+        </div>
+    </div>
+</section>
+
+<!-- CATEGORIES -->
+<section class="section" style="padding-top:48px">
+    <div class="container">
+        <div class="section-head reveal">
+            <span class="eyebrow" th:text="#{home.cats.label}">Categories / 02</span>
+            <h2 class="h-section" th:text="#{home.cats.title}">Three product lines</h2>
+            <p class="lead" th:text="#{home.cats.subtitle}">Each line shares the same motor, battery and control core.</p>
+        </div>
+        <div class="grid grid-3 stagger">
+            <a class="cat-card" th:href="@{${localePrefix + '/products'}}">
+                <div class="illus"><th:block th:replace="~{themes/__${themeId}__/fragments/illustrations :: vacuum}"></th:block></div>
+                <span class="idx">01</span>
+                <h3 th:text="#{cat.vacuum.name}">Vacuum cleaners</h3>
+                <p th:text="#{cat.vacuum.desc}">Cordless stick and canister vacuums.</p>
+            </a>
+            <a class="cat-card" th:href="@{${localePrefix + '/products'}}">
+                <div class="illus"><th:block th:replace="~{themes/__${themeId}__/fragments/illustrations :: fabricCleaner}"></th:block></div>
+                <span class="idx">02</span>
+                <h3 th:text="#{cat.fabric.name}">Fabric cleaning machines</h3>
+                <p th:text="#{cat.fabric.desc}">Deep-clean upholstery and carpets.</p>
+            </a>
+            <a class="cat-card" th:href="@{${localePrefix + '/products'}}">
+                <div class="illus"><th:block th:replace="~{themes/__${themeId}__/fragments/illustrations :: blower}"></th:block></div>
+                <span class="idx">03</span>
+                <h3 th:text="#{cat.blower.name}">Leaf blowers</h3>
+                <p th:text="#{cat.blower.desc}">Cordless blowers for yards.</p>
+            </a>
+        </div>
+    </div>
+</section>
+
+<hr class="rule" />
+
+<!-- FEATURED PRODUCTS -->
+<section class="section">
+    <div class="container">
+        <div class="reveal" style="display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:64px;gap:24px;flex-wrap:wrap">
+            <div>
+                <span class="eyebrow" th:text="#{home.featured.label}">Selected / 01</span>
+                <h2 class="h-section" th:text="#{home.featured.title}">Featured products</h2>
+                <p class="lead" th:text="#{home.featured.subtitle}">Three categories, one motor platform.</p>
+            </div>
+            <p class="back-link"><a th:href="@{${localePrefix + '/products'}}" th:text="#{home.featured.viewall}">View all →</a></p>
+        </div>
+        <div class="product-grid stagger">
+            <a class="product-card" th:href="@{${localePrefix + '/products/cyclone-pro-v18'}}">
+                <div class="media"><th:block th:replace="~{themes/__${themeId}__/fragments/illustrations :: vacuum}"></th:block></div>
+                <div class="body">
+                    <span class="cat-label" th:text="#{cat.vacuum.name}">Vacuum</span>
+                    <h3>Cyclone Pro V18</h3>
+                    <p th:text="#{product.cyclone-pro-v18.tagline}">Flagship cordless stick vacuum.</p>
+                    <span class="more" th:text="#{products.view_detail}">View detail</span>
+                </div>
+            </a>
+            <a class="product-card" th:href="@{${localePrefix + '/products/deepclean-f7'}}">
+                <div class="media"><th:block th:replace="~{themes/__${themeId}__/fragments/illustrations :: fabricCleaner}"></th:block></div>
+                <div class="body">
+                    <span class="cat-label" th:text="#{cat.fabric.name}">Fabric cleaner</span>
+                    <h3>DeepClean F7</h3>
+                    <p th:text="#{product.deepclean-f7.tagline}">Heated spray + extraction.</p>
+                    <span class="more" th:text="#{products.view_detail}">View detail</span>
+                </div>
+            </a>
+            <a class="product-card" th:href="@{${localePrefix + '/products/jetfan-b60'}}">
+                <div class="media"><th:block th:replace="~{themes/__${themeId}__/fragments/illustrations :: blower}"></th:block></div>
+                <div class="body">
+                    <span class="cat-label" th:text="#{cat.blower.name}">Leaf blower</span>
+                    <h3>JetFan B60</h3>
+                    <p th:text="#{product.jetfan-b60.tagline}">Flagship cordless blower.</p>
+                    <span class="more" th:text="#{products.view_detail}">View detail</span>
+                </div>
+            </a>
+        </div>
+    </div>
+</section>
+
+<hr class="rule" />
+
+<!-- ABOUT TEASER -->
+<section class="section">
+    <div class="container about-intro reveal">
+        <div class="left">
+            <span class="eyebrow" th:text="#{home.about.label}">Company / 03</span>
+            <h2 class="h-section" th:text="#{home.about.title}">A motor company, first.</h2>
+        </div>
+        <div class="right">
+            <p class="lead" th:text="#{home.about.teaser}">We design and build the core ourselves.</p>
+            <p class="back-link" style="margin-top:24px"><a th:href="@{${localePrefix + '/about'}}" th:text="#{home.about.readmore}">Read more →</a></p>
+        </div>
+    </div>
+</section>
+
+<hr class="rule" />
+
+<!-- NEWS TEASER -->
+<section class="section">
+    <div class="container">
+        <div class="reveal" style="display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:40px;gap:24px;flex-wrap:wrap">
+            <div>
+                <span class="eyebrow" th:text="#{home.news.label}">Newsroom / 04</span>
+                <h2 class="h-section" th:text="#{home.news.title}">Latest from us</h2>
+            </div>
+            <p class="back-link"><a th:href="@{${localePrefix + '/news'}}" th:text="#{home.news.viewall}">View all →</a></p>
+        </div>
+        <div class="news-list reveal">
+            <div class="news-item">
+                <a th:href="@{${localePrefix + '/news/ifa-2026-cyclone-platform'}}">
+                    <span class="date">2026 · 09 · 12</span>
+                    <span class="meta"><h3 th:text="#{news.n1.title}">Cyclone platform at IFA 2026</h3></span>
+                    <span class="arr" th:text="#{news.readmore}">Read more</span>
+                </a>
+            </div>
+            <div class="news-item">
+                <a th:href="@{${localePrefix + '/news/factory-phase-two-full-production'}}">
+                    <span class="date">2026 · 08 · 28</span>
+                    <span class="meta"><h3 th:text="#{news.n2.title}">Smart manufacturing base reaches full production</h3></span>
+                    <span class="arr" th:text="#{news.readmore}">Read more</span>
+                </a>
+            </div>
+            <div class="news-item">
+                <a th:href="@{${localePrefix + '/news/motor-lab-200-patents'}}">
+                    <span class="date">2026 · 07 · 15</span>
+                    <span class="meta"><h3 th:text="#{news.n3.title}">R&D center surpasses 200 patents</h3></span>
+                    <span class="arr" th:text="#{news.readmore}">Read more</span>
+                </a>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- CTA -->
+<div class="container">
+    <div class="cta-band reveal">
+        <div class="cta-band-inner">
+            <div>
+                <h2 class="h-section" style="margin:0 0 6px" th:text="#{home.cta.title}">Have a project in mind?</h2>
+                <p class="lead" th:text="#{home.cta.subtitle}">Product inquiry, distribution or OEM/ODM.</p>
+            </div>
+            <a class="btn btn-solid" th:href="@{${localePrefix + '/contact'}}" th:text="#{home.cta.btn}">Contact us</a>
+        </div>
+    </div>
+</div>
+
+<footer th:replace="~{themes/__${themeId}__/fragments/footer :: footer(siteName=${siteName}, config=${config})}"></footer>
+<th:block th:replace="~{themes/__${themeId}__/fragments/scripts :: scripts}"></th:block>
+</body>
+</html>

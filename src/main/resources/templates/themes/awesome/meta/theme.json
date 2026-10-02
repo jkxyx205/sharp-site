@@ -1,0 +1,141 @@
+{
+  "locales": ["en-US", "zh-CN"],
+  "defaultLocale": "en-US",
+  "pages": [
+    {
+      "path": "/",
+      "template": "index",
+      "label": "Home",
+      "seo_config": {
+        "en-US": {
+          "title": "Home Cleaning Technology — Vacuum Cleaners, Fabric Cleaners, Leaf Blowers",
+          "description": "Vacuum cleaners, fabric cleaning machines and leaf blowers engineered around one high-speed motor platform. Minimal design, precision manufacturing.",
+          "keywords": "vacuum cleaner, fabric cleaning machine, leaf blower, home cleaning appliances, cleaning technology",
+          "canonical": "",
+          "robots": "index, follow",
+          "ogTitle": "Home Cleaning Technology",
+          "ogDescription": "Vacuum cleaners, fabric cleaning machines and leaf blowers on one high-speed motor platform.",
+          "ogImage": ""
+        },
+        "zh-CN": {
+          "title": "家清科技 — 吸尘器、布艺清洗机、吹叶机",
+          "description": "吸尘器、布艺清洗机与吹叶机,围绕自研高速电机平台打造,极简设计,精密制造。",
+          "keywords": "吸尘器,布艺清洗机,吹叶机,家清产品,清洁科技",
+          "canonical": "",
+          "robots": "index, follow",
+          "ogTitle": "家清科技",
+          "ogDescription": "围绕自研高速电机平台打造的吸尘器、布艺清洗机与吹叶机。",
+          "ogImage": ""
+        }
+      }
+    },
+    {
+      "path": "/products",
+      "template": "products",
+      "label": "Products",
+      "seo_config": {
+        "en-US": {
+          "title": "Products — Vacuum Cleaners, Fabric Cleaners, Leaf Blowers",
+          "description": "Browse our product lines: cordless vacuum cleaners, fabric cleaning machines and leaf blowers built on our high-speed motor platform.",
+          "keywords": "vacuum cleaner, fabric cleaning machine, leaf blower, cordless vacuum, product catalog",
+          "canonical": "",
+          "robots": "index, follow",
+          "ogTitle": "Products — Home Cleaning Technology",
+          "ogDescription": "Cordless vacuums, fabric cleaners and leaf blowers on one motor platform.",
+          "ogImage": ""
+        },
+        "zh-CN": {
+          "title": "产品中心 — 吸尘器、布艺清洗机、吹叶机",
+          "description": "浏览我们的产品线:无线吸尘器、布艺清洗机与吹叶机,基于自研高速电机平台。",
+          "keywords": "吸尘器,布艺清洗机,吹叶机,无线吸尘器,产品中心",
+          "canonical": "",
+          "robots": "index, follow",
+          "ogTitle": "产品中心 — 家清科技",
+          "ogDescription": "围绕单一电机平台打造的无线吸尘器、布艺清洗机与吹叶机。",
+          "ogImage": ""
+        }
+      }
+    },
+    {
+      "path": "/news",
+      "template": "news",
+      "label": "News",
+      "seo_config": {
+        "en-US": {
+          "title": "Company News — Home Cleaning Technology",
+          "description": "Latest company news: product launches, manufacturing updates, R&D milestones and partnerships.",
+          "keywords": "company news, product launch, manufacturing, R&D, home cleaning technology",
+          "canonical": "",
+          "robots": "index, follow",
+          "ogTitle": "Company News — Home Cleaning Technology",
+          "ogDescription": "Product launches, manufacturing updates, R&D milestones and partnerships.",
+          "ogImage": ""
+        },
+        "zh-CN": {
+          "title": "公司新闻 — 家清科技",
+          "description": "最新动态:新品发布、制造进展、研发里程碑与合作。",
+          "keywords": "公司新闻,新品发布,制造,研发,家清科技",
+          "canonical": "",
+          "robots": "index, follow",
+          "ogTitle": "公司新闻 — 家清科技",
+          "ogDescription": "产品发布、制造进展、研发里程碑与合作动态。",
+          "ogImage": ""
+        }
+      }
+    },
+    {
+      "path": "/about",
+      "template": "about",
+      "label": "About",
+      "seo_config": {
+        "en-US": {
+          "title": "About Us — Home Cleaning Technology",
+          "description": "A home cleaning technology company focused on high-speed motor R&D and precision manufacturing. Meet our factory and team.",
+          "keywords": "about us, cleaning technology company, motor R&D, factory, manufacturing",
+          "canonical": "",
+          "robots": "index, follow",
+          "ogTitle": "About Us — Home Cleaning Technology",
+          "ogDescription": "A home cleaning technology company built on high-speed motor R&D and precision manufacturing.",
+          "ogImage": ""
+        },
+        "zh-CN": {
+          "title": "关于我们 — 家清科技",
+          "description": "一家专注高速电机自研与精密制造的家清科技公司,了解我们的工厂与团队。",
+          "keywords": "关于我们,清洁科技公司,电机研发,工厂,制造",
+          "canonical": "",
+          "robots": "index, follow",
+          "ogTitle": "关于我们 — 家清科技",
+          "ogDescription": "以高速电机自研与精密制造为根基的家清科技公司。",
+          "ogImage": ""
+        }
+      }
+    },
+    {
+      "path": "/contact",
+      "template": "contact",
+      "label": "Contact",
+      "seo_config": {
+        "en-US": {
+          "title": "Contact — Home Cleaning Technology",
+          "description": "Contact us for product inquiries, distribution partnerships and OEM/ODM cooperation.",
+          "keywords": "contact, product inquiry, distribution, OEM, ODM, partnership",
+          "canonical": "",
+          "robots": "index, follow",
+          "ogTitle": "Contact — Home Cleaning Technology",
+          "ogDescription": "Get in touch for product inquiries, distribution and OEM/ODM cooperation.",
+          "ogImage": ""
+        },
+        "zh-CN": {
+          "title": "联系我们 — 家清科技",
+          "description": "联系我们洽谈产品咨询、经销合作与 OEM/ODM 合作。",
+          "keywords": "联系我们,产品咨询,经销,OEM,ODM,合作",
+          "canonical": "",
+          "robots": "index, follow",
+          "ogTitle": "联系我们 — 家清科技",
+          "ogDescription": "联系洽谈产品咨询、经销与 OEM/ODM 合作。",
+          "ogImage": ""
+        }
+      }
+    }
+  ]
+}

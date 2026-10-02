@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html th:lang="${currentLanguage}" th:dir="${currentLanguage == 'ar-SA' ? 'rtl' : 'ltr'}" xmlns:th="http://www.thymeleaf.org" class="no-js">
+<head th:replace="~{themes/__${themeId}__/fragments/head :: head(pageTitle=${pageTitle}, pageDescription=${pageDescription}, pageKeywords=${pageKeywords}, canonical=${canonical}, robots=${robots}, siteName=${siteName})}"></head>
+<body>
+<header th:replace="~{themes/__${themeId}__/fragments/header :: header(siteName=${siteName}, active='products')}"></header>
+
+<!-- 静态数据详情页:有 ${product} 时用后端字段,否则回退到静态演示数据(Cyclone Pro V18)。 -->
+<section class="section page-top" th:with="slug=${product != null and product.slug != null ? product.slug : 'cyclone-pro-v18'}">
+    <div class="container">
+        <nav class="breadcrumb reveal" aria-label="Breadcrumb">
+            <a th:href="@{${localePrefix + '/'}}" th:text="#{nav.home}">Home</a> / <a th:href="@{${localePrefix + '/products'}}" th:text="#{nav.products}">Products</a>
+        </nav>
+
+        <div class="detail-grid">
+            <div class="detail-media reveal">
+                <th:block th:switch="${slug}">
+                    <th:block th:case="'deepclean-f7'"><th:block th:replace="~{themes/__${themeId}__/fragments/illustrations :: fabricCleaner}"></th:block></th:block>
+                    <th:block th:case="'spotmax-f5'"><th:block th:replace="~{themes/__${themeId}__/fragments/illustrations :: fabricCleaner}"></th:block></th:block>
+                    <th:block th:case="'jetfan-b60'"><th:block th:replace="~{themes/__${themeId}__/fragments/illustrations :: blower}"></th:block></th:block>
+                    <th:block th:case="'storm-b40'"><th:block th:replace="~{themes/__${themeId}__/fragments/illustrations :: blower}"></th:block></th:block>
+                    <th:block th:case="*"><th:block th:replace="~{themes/__${themeId}__/fragments/illustrations :: vacuum}"></th:block></th:block>
+                </th:block>
+            </div>
+            <div class="detail-info reveal">
+                <th:block th:switch="${slug}">
+                    <span class="detail-cat" th:case="'deepclean-f7'" th:text="#{cat.fabric.name}">Fabric cleaning machines</span>
+                    <span class="detail-cat" th:case="'spotmax-f5'" th:text="#{cat.fabric.name}">Fabric cleaning machines</span>
+                    <span class="detail-cat" th:case="'jetfan-b60'" th:text="#{cat.blower.name}">Leaf blowers</span>
+                    <span class="detail-cat" th:case="'storm-b40'" th:text="#{cat.blower.name}">Leaf blowers</span>
+                    <span class="detail-cat" th:case="*" th:text="#{cat.vacuum.name}">Vacuum cleaners</span>
+                </th:block>
+                <h1 class="detail-title" th:text="${product != null and product.name != null ? product.name : 'Cyclone Pro V18'}">Cyclone Pro V18</h1>
+                <p class="detail-sub" th:text="${product != null and product.subtitle != null} ? ${product.subtitle} : #{product.cyclone-pro-v18.tagline}">Flagship cordless stick vacuum.</p>
+
+                <div class="detail-section">
+                    <h3 th:text="#{product.overview}">Overview</h3>
+                    <div class="rich-text" th:utext="${product != null and product.content != null ? product.content : '<p>The flagship of the Cyclone line. A re-engineered 125,000-rpm digital motor drives a 15-cone cyclone array that doubles separation efficiency, while a new acoustic baffle cuts motor noise by 12%. The result is more suction, longer runtime and a noticeably quieter clean — from the same motor platform that powers every product.</p>'}">Overview content.</div>
+                </div>
+
+                <div class="detail-section">
+                    <h3 th:text="#{product.specs}">Specifications</h3>
+                    <table class="spec-table">
+                        <tbody>
+                            <tr><th th:text="#{spec.motor}">Motor</th><td>High-speed digital · 125,000 rpm</td></tr>
+                            <tr><th th:text="#{spec.suction}">Suction power</th><td>280 AW / 30 kPa</td></tr>
+                            <tr><th th:text="#{spec.runtime}">Runtime</th><td>60 min (standard mode)</td></tr>
+                            <tr><th th:text="#{spec.battery}">Battery</th><td>Removable 7-cell · 25.2 V</td></tr>
+                            <tr><th th:text="#{spec.weight}">Weight</th><td>1.5 kg</td></tr>
+                            <tr><th th:text="#{spec.noise}">Noise</th><td>72 dB</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="detail-section">
+                    <h3 th:text="#{product.features}">Key features</h3>
+                    <ul class="feature-list">
+                        <li>15-cone multi-cyclone separation — no filter clogging, sustained suction</li>
+                        <li>Acoustic baffle trims motor noise by 12% versus the previous generation</li>
+                        <li>Removable battery swaps across the V-series vacuum line</li>
+                        <li>HEPA-sealed exhaust captures 99.97% of particles down to 0.3 µm</li>
+                        <li>Tool-free brush roller release for cleaning</li>
+                    </ul>
+                </div>
+
+                <p class="back-link"><a th:href="@{${localePrefix + '/contact'}}" th:text="#{product.inquire}">Inquire about this model</a></p>
+            </div>
+        </div>
+    </div>
+</section>
+
+<footer th:replace="~{themes/__${themeId}__/fragments/footer :: footer(siteName=${siteName}, config=${config})}"></footer>
+<th:block th:replace="~{themes/__${themeId}__/fragments/scripts :: scripts}"></th:block>
+</body>
+</html>
