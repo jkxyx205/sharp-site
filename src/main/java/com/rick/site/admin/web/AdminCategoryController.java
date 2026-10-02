@@ -4,7 +4,9 @@ import com.rick.common.http.exception.BizException;
 import com.rick.site.catalog.entity.Category;
 import com.rick.site.catalog.entity.CategoryI18n;
 import com.rick.site.catalog.service.CategoryService;
+import com.rick.site.common.async.AsyncRunner;
 import com.rick.site.i18n.service.DefaultLocaleResolver;
+import com.rick.site.tenant.context.TenantContext;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -26,10 +28,13 @@ public class AdminCategoryController {
 
     private final CategoryService categoryService;
     private final DefaultLocaleResolver localeResolver;
+    private final AsyncRunner asyncRunner;
 
-    public AdminCategoryController(CategoryService categoryService, DefaultLocaleResolver localeResolver) {
+    public AdminCategoryController(CategoryService categoryService, DefaultLocaleResolver localeResolver,
+                                   AsyncRunner asyncRunner) {
         this.categoryService = categoryService;
         this.localeResolver = localeResolver;
+        this.asyncRunner = asyncRunner;
     }
 
     @GetMapping
@@ -73,11 +78,26 @@ public class AdminCategoryController {
             Category saved = categoryService.saveCategory(category);
             String name = req.getParameter("name");
             if (name != null && !name.isBlank()) {
-                categoryService.saveI18n(saved.getId(), CategoryI18n.builder()
+                CategoryI18n source = CategoryI18n.builder()
                         .language(language)
                         .name(name)
                         .description(req.getParameter("description"))
-                        .build());
+                        .build();
+                categoryService.saveI18n(saved.getId(), source);
+                if ("true".equals(req.getParameter("syncToOtherLanguages"))) {
+                    // 翻译同步逐语种调 LLM,耗时较长,提交到异步线程池;请求线程立即返回。
+                    // 租户上下文不隐式继承:在此捕获,异步任务体里 set/clear。
+                    com.rick.site.tenant.entity.Tenant tenant = TenantContext.require();
+                    java.util.List<String> targets = targetLanguages(language);
+                    asyncRunner.run(() -> {
+                        TenantContext.set(tenant);
+                        try {
+                            categoryService.syncToLanguages(saved.getId(), source, targets);
+                        } finally {
+                            TenantContext.clear();
+                        }
+                    });
+                }
             }
             return "redirect:/admin/categories/" + saved.getId() + "/edit?lang=" + language;
         } catch (BizException e) {
@@ -99,5 +119,12 @@ public class AdminCategoryController {
     private void addLanguages(Model model) {
         model.addAttribute("languages", localeResolver.supportedLanguages());
         model.addAttribute("defaultLanguage", localeResolver.defaultLanguage());
+    }
+
+    /** 同步目标语种:租户启用语种去掉当前编辑语种。 */
+    private java.util.List<String> targetLanguages(String currentLang) {
+        return localeResolver.supportedLanguages().stream()
+                .filter(l -> !l.equals(currentLang))
+                .toList();
     }
 }

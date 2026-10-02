@@ -8,6 +8,7 @@ import com.rick.site.catalog.entity.Category;
 import com.rick.site.catalog.entity.CategoryI18n;
 import com.rick.site.i18n.service.I18nService;
 import com.rick.site.tenant.context.TenantContext;
+import com.rick.site.translate.TranslationService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
@@ -30,11 +31,14 @@ public class CategoryService extends BaseServiceImpl<CategoryDAO, Category, Long
 
     private final CategoryI18nDAO i18nDAO;
     private final I18nService i18nService;
+    private final TranslationService translationService;
 
-    public CategoryService(CategoryDAO baseDAO, CategoryI18nDAO i18nDAO, I18nService i18nService) {
+    public CategoryService(CategoryDAO baseDAO, CategoryI18nDAO i18nDAO, I18nService i18nService,
+                           TranslationService translationService) {
         super(baseDAO);
         this.i18nDAO = i18nDAO;
         this.i18nService = i18nService;
+        this.translationService = translationService;
     }
 
     public List<Category> listByType(String type) {
@@ -66,6 +70,32 @@ public class CategoryService extends BaseServiceImpl<CategoryDAO, Category, Long
         i18n.setCategoryId(categoryId);
         findByLanguage(categoryId, i18n.getLanguage()).ifPresent(existing -> i18n.setId(existing.getId()));
         return i18nDAO.insertOrUpdate(i18n);
+    }
+
+    /**
+     * 把 {@code source} 语种文案翻译并覆盖写入 {@code targetLangs} 各语种的 i18n 行(覆盖式同步)。
+     *
+     * <p>逐语种调用 {@link TranslationService#translate},再用 {@link #saveI18n} 写入(复用幂等 upsert)。
+     * 某目标语种翻译失败即抛出,源语种行不受影响(独立事务)。
+     *
+     * @param categoryId  已保存的分类主键
+     * @param source      刚保存的源语种 i18n(取 language 与文案字段)
+     * @param targetLangs 需同步的目标语种列表(不含源语种)
+     */
+    @Transactional(rollbackFor = Exception.class)
+    public void syncToLanguages(Long categoryId, CategoryI18n source, List<String> targetLangs) {
+        String sourceLang = source.getLanguage();
+        Map<String, String> sourceFields = new LinkedHashMap<>();
+        sourceFields.put("name", source.getName());
+        sourceFields.put("description", source.getDescription());
+        for (String lang : targetLangs) {
+            Map<String, String> t = translationService.translate(sourceFields, sourceLang, lang);
+            saveI18n(categoryId, CategoryI18n.builder()
+                    .language(lang)
+                    .name(t.get("name"))
+                    .description(t.get("description"))
+                    .build());
+        }
     }
 
     /** 逻辑删除:校验归属(跨租户查不到)后置 is_deleted。 */
