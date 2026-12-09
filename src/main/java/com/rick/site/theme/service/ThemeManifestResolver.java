@@ -80,6 +80,19 @@ public class ThemeManifestResolver {
     }
 
     /**
+     * 主题是否存在指定 page 模板(类路径 {@code templates/themes/{themeId}/{page}.html})。
+     *
+     * <p>供前台 {@code /products/{slug}} 等动态路由优先渲染主题内的静态详情页
+     * {@code product-{slug}}(硬编码内容,不走 DB);不存在则回退既有 DB 渲染。
+     * 调用方需自行校验 slug 字符集,避免拼出越界路径。
+     */
+    public boolean templateExists(Tenant tenant, String page) {
+        String themeId = themeResolver.resolveTheme(tenant);
+        return resourceLoader.getResource(
+                "classpath:templates/themes/" + themeId + "/" + page + ".html").exists();
+    }
+
+    /**
      * 扫描 classpath 下所有主题目录名(拥有 {@code meta/theme.json} 的目录),
      * 供后台「网站设置」主题下拉选择。按字母序返回;扫描失败返回空列表(不阻断渲染)。
      *

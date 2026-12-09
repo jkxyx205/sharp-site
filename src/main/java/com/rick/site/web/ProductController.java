@@ -68,6 +68,12 @@ public class ProductController {
         String dl = manifestResolver.defaultLocale(tenant);
         LocaleResolution loc = LocaleContext.get()
                 .orElseGet(() -> new LocaleResolution(dl, "/products/" + slug));
+        // 静态详情页:slug 仅含小写字母/数字/连字符时,优先渲染主题内的 product-{slug} 模板
+        // (硬编码内容,不走 DB);不存在则回退既有 DB 驱动的 product-detail。
+        if (slug != null && slug.matches("[a-z0-9-]+")
+                && manifestResolver.templateExists(tenant, "product-" + slug)) {
+            return manifestResolver.template(tenant, "product-" + slug);
+        }
         ResolvedProduct resolved;
         try {
             resolved = productService.resolveForDisplay(
