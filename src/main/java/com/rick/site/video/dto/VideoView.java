@@ -1,5 +1,6 @@
 package com.rick.site.video.dto;
 
+import com.rick.site.common.model.ContentView;
 import com.rick.site.video.entity.Video;
 import com.rick.site.video.entity.VideoI18n;
 import com.rick.site.video.service.VideoService.ResolvedVideo;
@@ -15,7 +16,19 @@ import com.rick.site.video.service.VideoService.ResolvedVideo;
  */
 public record VideoView(String slug, String cover, String videoUrl, String name, String subtitle,
                         String description, String content, String seoTitle, String seoDescription,
-                        String categorySlug, String categoryName) {
+                        String categorySlug, String categoryName) implements ContentView {
+
+    /** 展示标题 = 视频名(ContentView,SEO 回退用)。 */
+    @Override
+    public String displayTitle() {
+        return name;
+    }
+
+    /** 展示副标题(ContentView,SEO 回退用)。 */
+    @Override
+    public String displaySubtitle() {
+        return subtitle;
+    }
 
     /** 从解析结果构建;i18n 缺失时 name 回退为 slug,其余为 null。 */
     public static VideoView from(ResolvedVideo resolved) {

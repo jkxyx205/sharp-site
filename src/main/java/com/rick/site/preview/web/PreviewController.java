@@ -1,7 +1,6 @@
 package com.rick.site.preview.web;
 
-import com.rick.common.http.exception.BizException;
-import com.rick.site.catalog.service.CategoryService;
+import com.rick.site.common.util.WebErrors;
 import com.rick.site.i18n.context.LocaleContext;
 import com.rick.site.i18n.model.LocaleResolution;
 import com.rick.site.news.dto.ArticleView;
@@ -18,7 +17,9 @@ import com.rick.site.theme.model.ThemeManifest.ThemePage;
 import com.rick.site.theme.service.ThemeManifestResolver;
 import com.rick.site.video.dto.VideoView;
 import com.rick.site.video.service.VideoService;
+import com.rick.site.web.FrontModelAssembler;
 import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -48,33 +49,26 @@ public class PreviewController {
 
     private static final String NOINDEX_ROBOTS = "noindex, nofollow";
 
-    /** 首页「Latest News」展示条数。 */
-    private static final int HOME_NEWS_LIMIT = 5;
-    /** 首页「Featured Products」展示条数。 */
-    private static final int HOME_PRODUCT_LIMIT = 8;
-    /** 首页「Featured Videos」展示条数。 */
-    private static final int HOME_VIDEO_LIMIT = 8;
-
     private final ProductService productService;
     private final ArticleService articleService;
     private final SeoConfigService seoService;
     private final ThemeManifestResolver manifestResolver;
-    private final CategoryService categoryService;
     private final VideoService videoService;
+    private final FrontModelAssembler frontModel;
 
     /** 列表分页大小;与 StaticSiteGenerator 共用同一配置项,保证预览/线上一致。 */
-    @org.springframework.beans.factory.annotation.Value("${sharp.site.page-size:12}")
+    @Value("${sharp.site.page-size:12}")
     private int pageSize;
 
     public PreviewController(ProductService productService, ArticleService articleService,
                             SeoConfigService seoService, ThemeManifestResolver manifestResolver,
-                            CategoryService categoryService, VideoService videoService) {
+                            VideoService videoService, FrontModelAssembler frontModel) {
         this.productService = productService;
         this.articleService = articleService;
         this.seoService = seoService;
         this.manifestResolver = manifestResolver;
-        this.categoryService = categoryService;
         this.videoService = videoService;
+        this.frontModel = frontModel;
     }
 
     @GetMapping({"/preview", "/preview/"})
@@ -85,22 +79,8 @@ public class PreviewController {
         String dl = defaultLocale(tenant);
         LocaleContext.set(new LocaleResolution(language, "/"));
 
-        // 与 SiteHomeController 一致:全量 allProducts/allNews + categories,products/news 为精选子集。
-        List<ProductView> allProducts = productService.listForDisplay(language, dl).stream()
-                .map(ProductView::from).toList();
-        List<ArticleView> allNews = articleService.listForDisplay(language, dl).stream()
-                .map(ArticleView::from).toList();
-        model.addAttribute("allProducts", allProducts);
-        model.addAttribute("allNews", allNews);
-        model.addAttribute("products", allProducts.stream().limit(HOME_PRODUCT_LIMIT).toList());
-        model.addAttribute("news", allNews.stream().limit(HOME_NEWS_LIMIT).toList());
-        model.addAttribute("categories", categoryService.selectAll());
-
-        // 视频:与产品同构(allVideos 全量 + videos 精选子集)。
-        List<VideoView> allVideos = videoService.listForDisplay(language, dl).stream()
-                .map(VideoView::from).toList();
-        model.addAttribute("allVideos", allVideos);
-        model.addAttribute("videos", allVideos.stream().limit(HOME_VIDEO_LIMIT).toList());
+        // 与 SiteHomeController 一致:全量列表 + 精选子集 + categories(见 FrontModelAssembler)。
+        frontModel.applyHome(model, language, dl);
 
         seoService.resolveView("/", null, language, dl,
                 new SeoFallback("", "", "", request.getRequestURL().toString())).applyTo(model);
@@ -120,7 +100,7 @@ public class PreviewController {
         model.addAttribute("products", products);
         model.addAttribute("allProducts", products);
         model.addAttribute("categories", productService.listCategoryViews(language, dl));
-        applyPreviewPagination(model, products, page, "/preview/products");
+        applyPreviewPagination(model, products, page, "/preview/products", "products");
         seoService.resolveView("/products", null, language, dl,
                 new SeoFallback("Products", "", "", request.getRequestURL().toString())).applyTo(model);
         return finish(manifestResolver.template(tenant, "products"), language, model);
@@ -139,7 +119,7 @@ public class PreviewController {
         model.addAttribute("videos", videos);
         model.addAttribute("allVideos", videos);
         model.addAttribute("categories", videoService.listCategoryViews(language, dl));
-        applyPreviewPagination(model, videos, page, "/preview/videos");
+        applyPreviewPagination(model, videos, page, "/preview/videos", "videos");
         seoService.resolveView("/videos", null, language, dl,
                 new SeoFallback("Videos", "", "", request.getRequestURL().toString())).applyTo(model);
         return finish(manifestResolver.template(tenant, "videos"), language, model);
@@ -154,19 +134,12 @@ public class PreviewController {
         String language = language(tenant, lang);
         String dl = defaultLocale(tenant);
         LocaleContext.set(new LocaleResolution(language, "/videos/" + slug));
-        VideoService.ResolvedVideo resolved;
-        try {
-            resolved = videoService.resolveForDisplay(slug, language, dl);
-        } catch (BizException e) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, e.getMessage(), e);
-        }
+        VideoService.ResolvedVideo resolved = WebErrors.or404(
+                () -> videoService.resolveForDisplay(slug, language, dl));
         VideoView video = VideoView.from(resolved);
         model.addAttribute("video", video);
-        String fbTitle = video.seoTitle() != null ? video.seoTitle() : video.name();
-        String fbDesc = video.seoDescription() != null ? video.seoDescription()
-                : (video.subtitle() != null ? video.subtitle() : "");
         seoService.resolveView(SeoConfigService.VIDEO, resolved.video().getId(), language, dl,
-                new SeoFallback(fbTitle, fbDesc, video.cover(), request.getRequestURL().toString())).applyTo(model);
+                SeoFallback.forDetail(video, request.getRequestURL().toString())).applyTo(model);
         return finish(manifestResolver.template(tenant, "video-detail"), language, model);
     }
 
@@ -178,19 +151,12 @@ public class PreviewController {
         String language = language(tenant, lang);
         String dl = defaultLocale(tenant);
         LocaleContext.set(new LocaleResolution(language, "/products/" + slug));
-        ResolvedProduct resolved;
-        try {
-            resolved = productService.resolveForDisplay(slug, language, dl);
-        } catch (BizException e) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, e.getMessage(), e);
-        }
+        ResolvedProduct resolved = WebErrors.or404(
+                () -> productService.resolveForDisplay(slug, language, dl));
         ProductView product = ProductView.from(resolved);
         model.addAttribute("product", product);
-        String fbTitle = product.seoTitle() != null ? product.seoTitle() : product.name();
-        String fbDesc = product.seoDescription() != null ? product.seoDescription()
-                : (product.subtitle() != null ? product.subtitle() : "");
         seoService.resolveView(SeoConfigService.PRODUCT, resolved.product().getId(), language, dl,
-                new SeoFallback(fbTitle, fbDesc, product.cover(), request.getRequestURL().toString())).applyTo(model);
+                SeoFallback.forDetail(product, request.getRequestURL().toString())).applyTo(model);
         return finish(manifestResolver.template(tenant, "product-detail"), language, model);
     }
 
@@ -207,7 +173,7 @@ public class PreviewController {
         model.addAttribute("news", news);
         model.addAttribute("allNews", news);
         model.addAttribute("categories", articleService.listCategoryViews(language, dl));
-        applyPreviewPagination(model, news, page, "/preview/news");
+        applyPreviewPagination(model, news, page, "/preview/news", "news");
         seoService.resolveView("/news", null, language, dl,
                 new SeoFallback("News", "", "", request.getRequestURL().toString())).applyTo(model);
         return finish(manifestResolver.template(tenant, "news"), language, model);
@@ -221,19 +187,12 @@ public class PreviewController {
         String language = language(tenant, lang);
         String dl = defaultLocale(tenant);
         LocaleContext.set(new LocaleResolution(language, "/news/" + slug));
-        ResolvedArticle resolved;
-        try {
-            resolved = articleService.resolveForDisplay(slug, language, dl);
-        } catch (BizException e) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, e.getMessage(), e);
-        }
+        ResolvedArticle resolved = WebErrors.or404(
+                () -> articleService.resolveForDisplay(slug, language, dl));
         ArticleView article = ArticleView.from(resolved);
         model.addAttribute("article", article);
-        String fbTitle = article.seoTitle() != null ? article.seoTitle() : article.title();
-        String fbDesc = article.seoDescription() != null ? article.seoDescription()
-                : (article.summary() != null ? article.summary() : "");
         seoService.resolveView(SeoConfigService.ARTICLE, resolved.article().getId(), language, dl,
-                new SeoFallback(fbTitle, fbDesc, article.cover(), request.getRequestURL().toString())).applyTo(model);
+                SeoFallback.forDetail(article, request.getRequestURL().toString())).applyTo(model);
         return finish(manifestResolver.template(tenant, "news-detail"), language, model);
     }
 
@@ -253,19 +212,8 @@ public class PreviewController {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "页面不存在: " + pagePath));
         model.addAttribute("page", page);
 
-        List<ArticleView> news = articleService.listForDisplay(
-                        language, dl).stream()
-                .map(ArticleView::from).toList();
-        model.addAttribute("news", news);
-
-        List<ProductView> products = productService.listForDisplay(
-                        language, dl).stream()
-                .map(ProductView::from).toList();
-        model.addAttribute("products", products);
-        // 视频:与产品同构,为通用页面注入全量视频列表(线上/预览/静态三路一致)。
-        model.addAttribute("videos", videoService.listForDisplay(language, dl).stream()
-                .map(VideoView::from).toList());
-        model.addAttribute("categories", categoryService.selectAll());
+        // 与 SitePageController/静态生成一致:注入全量内容列表 + categories(线上/预览/静态三路一致)。
+        frontModel.applyStaticPage(model, language, dl);
 
         // 单页 SEO:page_type = 页面路径(如 /about),page_id 恒为空
         seoService.resolveView(page.path(), null, language, dl,
@@ -300,31 +248,21 @@ public class PreviewController {
     }
 
     /**
-     * 预览列表分页:按 pageSize 切片当前页,写入 page/totalPages/prevLink/nextLink。
+     * 预览列表分页:按 pageSize 切片当前页写回模型键 {@code sliceKey}(products/videos/news),
+     * 并写入 page/totalPages/prevLink/nextLink。
      * 翻页链接留在预览内({@code {base}?page={n}}),与静态产物的 /page/{n}/ 不同,
      * 由模板按 prevLink/nextLink 原样渲染。
      */
-    private <T> void applyPreviewPagination(Model model, List<T> all, int page, String base) {
+    private <T> void applyPreviewPagination(Model model, List<T> all, int page, String base, String sliceKey) {
         int total = all.size();
         int totalPages = Math.max(1, (int) Math.ceil(total / (double) pageSize));
         int p = Math.min(Math.max(1, page), totalPages);
         int from = Math.min((p - 1) * pageSize, total);
         int to = Math.min(from + pageSize, total);
-        model.addAttribute(paginationSliceKey(base), all.subList(from, to));
+        model.addAttribute(sliceKey, all.subList(from, to));
         model.addAttribute("page", p);
         model.addAttribute("totalPages", totalPages);
         model.addAttribute("prevLink", p > 1 ? base + "?page=" + (p - 1) : null);
         model.addAttribute("nextLink", p < totalPages ? base + "?page=" + (p + 1) : null);
-    }
-
-    /** 预览列表分页切片绑定的模型键:products→"products",videos→"videos",其余→"news"。 */
-    private static String paginationSliceKey(String base) {
-        if (base.endsWith("/products")) {
-            return "products";
-        }
-        if (base.endsWith("/videos")) {
-            return "videos";
-        }
-        return "news";
     }
 }

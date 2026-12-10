@@ -2,6 +2,8 @@ package com.rick.site.news.entity;
 
 import com.rick.db.repository.Column;
 import com.rick.db.repository.Table;
+import com.rick.site.common.model.Categorized;
+import com.rick.site.common.model.Slugged;
 import com.rick.site.common.model.TenantBaseEntity;
 import jakarta.validation.constraints.NotBlank;
 import lombok.AccessLevel;
@@ -29,7 +31,7 @@ import java.time.LocalDateTime;
 @FieldDefaults(level = AccessLevel.PRIVATE)
 @SuperBuilder
 @Table(value = "article", comment = "新闻")
-public class Article extends TenantBaseEntity<Long> {
+public class Article extends TenantBaseEntity<Long> implements Slugged, Categorized {
 
     @Column(comment = "分类ID(type=NEWS)")
     Long categoryId;

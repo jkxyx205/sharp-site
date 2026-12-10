@@ -2,6 +2,7 @@ package com.rick.site.seo.service;
 
 import com.rick.common.http.exception.BizException;
 import com.rick.db.plugin.BaseServiceImpl;
+import com.rick.site.common.util.Queries;
 import com.rick.site.seo.dao.SeoConfigDAO;
 import com.rick.site.seo.dto.SeoFallback;
 import com.rick.site.seo.dto.SeoView;
@@ -18,6 +19,7 @@ import org.springframework.validation.annotation.Validated;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Function;
 
 /**
  * SEO 元数据服务(TASK-1001 / 1002)。
@@ -63,12 +65,12 @@ public class SeoConfigService extends BaseServiceImpl<SeoConfigDAO, SeoConfig, L
             List<SeoConfig> found = baseDAO.select(
                     "page_type = :pageType AND page_id IS NULL AND language = :language",
                     Map.of("pageType", pageType, "language", language));
-            return found.isEmpty() ? Optional.empty() : Optional.of(found.get(0));
+            return Queries.firstOrEmpty(found);
         }
         List<SeoConfig> found = baseDAO.select(
                 "page_type = :pageType AND page_id = :pageId AND language = :language",
                 Map.of("pageType", pageType, "pageId", pageId, "language", language));
-        return found.isEmpty() ? Optional.empty() : Optional.of(found.get(0));
+        return Queries.firstOrEmpty(found);
     }
 
     /** 按当前语言解析,缺失回退租户默认语言;两者皆无返回 null。 */
@@ -105,30 +107,32 @@ public class SeoConfigService extends BaseServiceImpl<SeoConfigDAO, SeoConfig, L
         SeoConfig c = resolve(pageType, pageId, language, defaultLanguage);
         ThemePageSeo theme = themeDefault(pageType, language, defaultLanguage);
         // 先把主题默认与内容回退合并成 effective fallback,DB 缺失时逐级回退
-        String fbTitle = or(theme, ThemePageSeo::title, fallback.title());
-        String fbDesc = or(theme, ThemePageSeo::description, fallback.description());
-        String fbKeywords = or(theme, ThemePageSeo::keywords, "");
-        String title = first(c, SeoConfig::getTitle, fbTitle);
-        String description = first(c, SeoConfig::getDescription, fbDesc);
-        String keywords = c != null && StringUtils.isNotBlank(c.getKeywords()) ? c.getKeywords() : fbKeywords;
-        String canonical = first(c, SeoConfig::getCanonical,
-                or(theme, ThemePageSeo::canonical, fallback.canonical()));
-        String robots = c != null && StringUtils.isNotBlank(c.getRobots())
-                ? c.getRobots() : or(theme, ThemePageSeo::robots, DEFAULT_ROBOTS);
+        String fbTitle = firstNonBlank(theme, ThemePageSeo::title, fallback.title());
+        String fbDesc = firstNonBlank(theme, ThemePageSeo::description, fallback.description());
+        String fbKeywords = firstNonBlank(theme, ThemePageSeo::keywords, "");
+        String title = firstNonBlank(c, SeoConfig::getTitle, fbTitle);
+        String description = firstNonBlank(c, SeoConfig::getDescription, fbDesc);
+        String keywords = firstNonBlank(c, SeoConfig::getKeywords, fbKeywords);
+        String canonical = firstNonBlank(c, SeoConfig::getCanonical,
+                firstNonBlank(theme, ThemePageSeo::canonical, fallback.canonical()));
+        String robots = firstNonBlank(c, SeoConfig::getRobots,
+                firstNonBlank(theme, ThemePageSeo::robots, DEFAULT_ROBOTS));
         // ogTitle/ogDescription:DB > 主题 > 已解析的 title/description
-        String ogTitle = first(c, SeoConfig::getOgTitle, or(theme, ThemePageSeo::ogTitle, title));
-        String ogDescription = first(c, SeoConfig::getOgDescription,
-                or(theme, ThemePageSeo::ogDescription, description));
-        String ogImage = first(c, SeoConfig::getOgImage,
-                or(theme, ThemePageSeo::ogImage, fallback.image()));
+        String ogTitle = firstNonBlank(c, SeoConfig::getOgTitle,
+                firstNonBlank(theme, ThemePageSeo::ogTitle, title));
+        String ogDescription = firstNonBlank(c, SeoConfig::getOgDescription,
+                firstNonBlank(theme, ThemePageSeo::ogDescription, description));
+        String ogImage = firstNonBlank(c, SeoConfig::getOgImage,
+                firstNonBlank(theme, ThemePageSeo::ogImage, fallback.image()));
         return new SeoView(title, description, keywords, canonical, robots, ogTitle, ogDescription, ogImage);
     }
 
-    private static String or(ThemePageSeo theme, java.util.function.Function<ThemePageSeo, String> getter, String fallback) {
-        if (theme == null) {
+    /** 三层级联共用:source 为 null 跳过,取值空白跳过,否则取之;皆不中返回 fallback。 */
+    private static <T> String firstNonBlank(T source, Function<T, String> getter, String fallback) {
+        if (source == null) {
             return fallback;
         }
-        String v = getter.apply(theme);
+        String v = getter.apply(source);
         return StringUtils.isNotBlank(v) ? v : fallback;
     }
 
@@ -151,13 +155,5 @@ public class SeoConfigService extends BaseServiceImpl<SeoConfigDAO, SeoConfig, L
                 return null;
             }
         }).orElse(null);
-    }
-
-    private static String first(SeoConfig c, java.util.function.Function<SeoConfig, String> getter, String fallback) {
-        if (c == null) {
-            return fallback;
-        }
-        String v = getter.apply(c);
-        return StringUtils.isNotBlank(v) ? v : fallback;
     }
 }

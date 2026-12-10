@@ -3,6 +3,7 @@ package com.rick.site.tenant.service;
 import com.rick.common.http.exception.BizException;
 import com.rick.db.plugin.BaseServiceImpl;
 import com.rick.site.common.context.TenantQueryBypass;
+import com.rick.site.common.util.Queries;
 import com.rick.site.tenant.context.TenantContext;
 import com.rick.site.tenant.dao.TenantDomainDAO;
 import com.rick.site.tenant.entity.TenantDomain;
@@ -53,6 +54,16 @@ public class TenantDomainService extends BaseServiceImpl<TenantDomainDAO, Tenant
         return baseDAO.select("1=1 ORDER BY is_primary DESC, id", Map.of());
     }
 
+    /** 当前上下文租户的主域名 host(无 primary 取第一个);无域名返回 empty。 */
+    public Optional<String> primaryHost() {
+        List<TenantDomain> domains = listByTenant();
+        return domains.stream()
+                .filter(d -> d.getIsPrimary() != null && d.getIsPrimary() == 1)
+                .map(TenantDomain::getDomain)
+                .findFirst()
+                .or(() -> domains.stream().map(TenantDomain::getDomain).findFirst());
+    }
+
     /**
      * 跨租户全局查询:域名全局唯一,不可按 tenant_id 过滤。
      * 经 TenantQueryBypass 跳过租户过滤(逻辑删除 is_deleted 过滤仍保留),
@@ -62,7 +73,7 @@ public class TenantDomainService extends BaseServiceImpl<TenantDomainDAO, Tenant
         String normalized = normalizeDomain(domain);
         List<TenantDomain> found = TenantQueryBypass.supply(() ->
                 baseDAO.select("domain = :domain", Map.of("domain", normalized)));
-        return found.isEmpty() ? Optional.empty() : Optional.of(found.get(0));
+        return Queries.firstOrEmpty(found);
     }
 
     /**

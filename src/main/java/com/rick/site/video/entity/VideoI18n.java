@@ -3,6 +3,8 @@ package com.rick.site.video.entity;
 import com.rick.db.repository.Column;
 import com.rick.db.repository.Table;
 import com.rick.db.repository.model.BaseEntity;
+import com.rick.site.common.model.I18nRow;
+import com.rick.site.common.model.RichText;
 import jakarta.validation.constraints.NotBlank;
 import lombok.AccessLevel;
 import lombok.Getter;
@@ -26,7 +28,7 @@ import org.hibernate.validator.constraints.Length;
 @FieldDefaults(level = AccessLevel.PRIVATE)
 @SuperBuilder
 @Table(value = "video_i18n", comment = "视频多语言")
-public class VideoI18n extends BaseEntity<Long> {
+public class VideoI18n extends BaseEntity<Long> implements I18nRow, RichText {
 
     @Column(nullable = false, comment = "视频ID")
     Long videoId;

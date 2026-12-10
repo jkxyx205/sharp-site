@@ -4,15 +4,13 @@ import com.rick.common.http.exception.BizException;
 import com.rick.site.catalog.entity.Category;
 import com.rick.site.catalog.entity.CategoryI18n;
 import com.rick.site.catalog.service.CategoryService;
-import com.rick.site.common.async.AsyncRunner;
-import com.rick.site.i18n.service.DefaultLocaleResolver;
-import com.rick.site.tenant.context.TenantContext;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -27,14 +25,11 @@ import java.util.Map;
 public class AdminCategoryController {
 
     private final CategoryService categoryService;
-    private final DefaultLocaleResolver localeResolver;
-    private final AsyncRunner asyncRunner;
+    private final AdminFormSupport formSupport;
 
-    public AdminCategoryController(CategoryService categoryService, DefaultLocaleResolver localeResolver,
-                                   AsyncRunner asyncRunner) {
+    public AdminCategoryController(CategoryService categoryService, AdminFormSupport formSupport) {
         this.categoryService = categoryService;
-        this.localeResolver = localeResolver;
-        this.asyncRunner = asyncRunner;
+        this.formSupport = formSupport;
     }
 
     @GetMapping
@@ -50,7 +45,7 @@ public class AdminCategoryController {
                        @RequestParam(required = false) String lang,
                        @RequestParam(required = false) String type,
                        Model model) {
-        String language = (lang == null || lang.isBlank()) ? localeResolver.defaultLanguage() : lang;
+        String language = formSupport.langOrDefault(lang);
         Category category;
         Map<String, CategoryI18n> i18nMap;
         if (id == null) {
@@ -67,7 +62,7 @@ public class AdminCategoryController {
         model.addAttribute("category", category);
         model.addAttribute("i18nMap", i18nMap);
         model.addAttribute("currentLang", language);
-        addLanguages(model);
+        formSupport.addLanguages(model);
         return "admin/category-form";
     }
 
@@ -85,18 +80,9 @@ public class AdminCategoryController {
                         .build();
                 categoryService.saveI18n(saved.getId(), source);
                 if ("true".equals(req.getParameter("syncToOtherLanguages"))) {
-                    // 翻译同步逐语种调 LLM,耗时较长,提交到异步线程池;请求线程立即返回。
-                    // 租户上下文不隐式继承:在此捕获,异步任务体里 set/clear。
-                    com.rick.site.tenant.entity.Tenant tenant = TenantContext.require();
-                    java.util.List<String> targets = targetLanguages(language);
-                    asyncRunner.run(() -> {
-                        TenantContext.set(tenant);
-                        try {
-                            categoryService.syncToLanguages(saved.getId(), source, targets);
-                        } finally {
-                            TenantContext.clear();
-                        }
-                    });
+                    // 翻译同步逐语种调 LLM,耗时较长,经 AdminFormSupport 提交异步线程池;请求线程立即返回。
+                    List<String> targets = formSupport.targetLanguages(language);
+                    formSupport.submitSync(() -> categoryService.syncToLanguages(saved.getId(), source, targets));
                 }
             }
             return "redirect:/admin/categories/" + saved.getId() + "/edit?lang=" + language;
@@ -114,17 +100,5 @@ public class AdminCategoryController {
             ra.addFlashAttribute("error", e.getMessage());
         }
         return "redirect:/admin/categories";
-    }
-
-    private void addLanguages(Model model) {
-        model.addAttribute("languages", localeResolver.supportedLanguages());
-        model.addAttribute("defaultLanguage", localeResolver.defaultLanguage());
-    }
-
-    /** 同步目标语种:租户启用语种去掉当前编辑语种。 */
-    private java.util.List<String> targetLanguages(String currentLang) {
-        return localeResolver.supportedLanguages().stream()
-                .filter(l -> !l.equals(currentLang))
-                .toList();
     }
 }

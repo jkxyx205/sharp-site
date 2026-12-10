@@ -1,30 +1,28 @@
 package com.rick.site.publish.service;
 
-import com.rick.site.catalog.service.CategoryService;
+import com.rick.site.catalog.service.CategoryView;
+import com.rick.site.common.model.ContentView;
 import com.rick.site.i18n.SupportedLanguage;
 import com.rick.site.i18n.context.LocaleContext;
 import com.rick.site.i18n.model.LanguageOption;
 import com.rick.site.i18n.model.LocaleResolution;
+import com.rick.site.i18n.service.LanguageOptions;
 import com.rick.site.news.dto.ArticleView;
 import com.rick.site.news.service.ArticleService;
-import com.rick.site.news.service.ArticleService.ResolvedArticle;
 import com.rick.site.product.dto.ProductView;
 import com.rick.site.product.service.ProductService;
-import com.rick.site.product.service.ProductService.ResolvedProduct;
 import com.rick.site.seo.dto.SeoFallback;
 import com.rick.site.seo.service.SeoConfigService;
 import com.rick.site.tenant.context.TenantContext;
 import com.rick.site.tenant.dto.TenantConfigView;
 import com.rick.site.tenant.entity.Tenant;
-import com.rick.site.tenant.entity.TenantDomain;
 import com.rick.site.tenant.service.TenantConfigService;
 import com.rick.site.tenant.service.TenantDomainService;
 import com.rick.site.theme.model.ThemeManifest;
 import com.rick.site.theme.model.ThemeManifest.ThemePage;
 import com.rick.site.theme.service.ThemeManifestResolver;
 import com.rick.site.theme.service.ThemeResolver;
-import com.rick.site.video.dto.VideoView;
-import com.rick.site.video.service.VideoService;
+import com.rick.site.web.FrontModelAssembler;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -39,7 +37,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
@@ -83,13 +80,6 @@ public class StaticSiteGenerator {
     @Value("${sharp.site.page-size:12}")
     private int pageSize;
 
-    /** 首页「Latest News」展示条数(取最新已发布文章)。 */
-    private static final int HOME_NEWS_LIMIT = 5;
-    /** 首页「Featured Products」展示条数(取上架产品前 N)。 */
-    private static final int HOME_PRODUCT_LIMIT = 8;
-    /** 首页「Featured Videos」展示条数(取上架视频前 N)。 */
-    private static final int HOME_VIDEO_LIMIT = 8;
-
     private final TemplateEngine templateEngine;
     private final ProductService productService;
     private final ArticleService articleService;
@@ -99,9 +89,7 @@ public class StaticSiteGenerator {
     private final ThemeManifestResolver manifestResolver;
     private final ThemeResolver themeResolver;
     private final ResourcePatternResolver resourcePatternResolver;
-
-    private final CategoryService categoryService;
-    private final VideoService videoService;
+    private final FrontModelAssembler frontModel;
 
     public StaticSiteGenerator(TemplateEngine templateEngine,
                               ProductService productService,
@@ -112,8 +100,7 @@ public class StaticSiteGenerator {
                               ThemeManifestResolver manifestResolver,
                               ThemeResolver themeResolver,
                               ResourcePatternResolver resourcePatternResolver,
-                              CategoryService categoryService,
-                              VideoService videoService) {
+                              FrontModelAssembler frontModel) {
         this.templateEngine = templateEngine;
         this.productService = productService;
         this.articleService = articleService;
@@ -123,8 +110,7 @@ public class StaticSiteGenerator {
         this.manifestResolver = manifestResolver;
         this.themeResolver = themeResolver;
         this.resourcePatternResolver = resourcePatternResolver;
-        this.categoryService = categoryService;
-        this.videoService = videoService;
+        this.frontModel = frontModel;
     }
 
     /**
@@ -142,7 +128,7 @@ public class StaticSiteGenerator {
         String baseUrl = baseUrl(tenant);
 
         // 默认语种渲染在根目录(prefix="");多语言时其余语种镜像在 /{locale}/ 下。
-        generateForLocale(tenant, defaultLocale, defaultLocale, "", baseUrl, releaseDir, releaseDir);
+        generateForLocale(tenant, defaultLocale, defaultLocale, "", baseUrl, releaseDir);
         if (manifest.isMultiLanguage()) {
             for (String locale : manifest.locales()) {
                 if (locale.equals(defaultLocale)) {
@@ -150,11 +136,11 @@ public class StaticSiteGenerator {
                 }
                 String dir = locale.toLowerCase(Locale.ROOT);
                 generateForLocale(tenant, locale, defaultLocale, "/" + dir,
-                        baseUrl, releaseDir.resolve(dir), releaseDir);
+                        baseUrl, releaseDir.resolve(dir));
             }
         }
-        generateSitemap(tenant, manifest, baseUrl, releaseDir);
-        generateRobots(tenant, baseUrl, releaseDir);
+        generateSitemap(manifest, baseUrl, releaseDir);
+        generateRobots(baseUrl, releaseDir);
         copyThemeImages(tenant, releaseDir);
         return releaseDir;
     }
@@ -169,34 +155,20 @@ public class StaticSiteGenerator {
      */
     private void generateForLocale(Tenant tenant, String locale, String defaultLocale,
                                    String localePrefix, String baseUrl,
-                                   Path outputDir, Path releaseDir) throws IOException {
+                                   Path outputDir) throws IOException {
         generateHome(tenant, locale, defaultLocale, localePrefix, baseUrl, outputDir);
         generatePages(tenant, locale, defaultLocale, localePrefix, baseUrl, outputDir);
-        generateProducts(tenant, locale, defaultLocale, localePrefix, baseUrl, outputDir, releaseDir);
-        generateNews(tenant, locale, defaultLocale, localePrefix, baseUrl, outputDir, releaseDir);
+        generateProducts(tenant, locale, defaultLocale, localePrefix, baseUrl, outputDir);
+        generateNews(tenant, locale, defaultLocale, localePrefix, baseUrl, outputDir);
     }
 
     /** TASK-1202:首页 → {@code index.html}。hero/cta 文案由模板 messages 键提供。 */
-    public void generateHome(Tenant tenant, String locale, String defaultLocale, String localePrefix,
+    private void generateHome(Tenant tenant, String locale, String defaultLocale, String localePrefix,
                              String baseUrl, Path outputDir) throws IOException {
         LocaleContext.set(new LocaleResolution(locale, "/"));
         OfflineWebContext ctx = newContext(locale);
-        // 与 SiteHomeController 一致:全量 allProducts/allNews + categories,products/news 为精选子集。
-        List<ProductView> allProducts = productService.listForDisplay(locale, defaultLocale).stream()
-                .map(ProductView::from).toList();
-        List<ArticleView> allNews = articleService.listForDisplay(locale, defaultLocale).stream()
-                .map(ArticleView::from).toList();
-        ctx.setVariable("allProducts", allProducts);
-        ctx.setVariable("allNews", allNews);
-        ctx.setVariable("products", allProducts.stream().limit(HOME_PRODUCT_LIMIT).toList());
-        ctx.setVariable("news", allNews.stream().limit(HOME_NEWS_LIMIT).toList());
-        ctx.setVariable("categories", categoryService.selectAll());
-
-        // 视频:与产品同构(allVideos 全量 + videos 精选子集)。
-        List<VideoView> allVideos = videoService.listForDisplay(locale, defaultLocale).stream()
-                .map(VideoView::from).toList();
-        ctx.setVariable("allVideos", allVideos);
-        ctx.setVariable("videos", allVideos.stream().limit(HOME_VIDEO_LIMIT).toList());
+        // 与 SiteHomeController/Preview 一致:全量列表 + 精选子集 + categories(见 FrontModelAssembler)。
+        frontModel.applyHome(ctxToModel(ctx), locale, defaultLocale);
         seoService.resolveView("/", null, locale, defaultLocale,
                 new SeoFallback("", "", "", baseUrl + localePrefix + "/")).applyTo(ctxToModel(ctx));
         applyCommon(ctx, tenant, locale, localePrefix);
@@ -208,7 +180,7 @@ public class StaticSiteGenerator {
      * 跳过动态页 {@code path ∈ {"/","/products","/news"}}(由 generateHome/generateProducts/generateNews
      * 专用生成器处理并注入 DB 列表数据,无法泛化渲染);仅渲染其余静态页(about/contact)。
      */
-    public void generatePages(Tenant tenant, String locale, String defaultLocale, String localePrefix,
+    private void generatePages(Tenant tenant, String locale, String defaultLocale, String localePrefix,
                                String baseUrl, Path outputDir) throws IOException {
         for (ThemePage page : manifestResolver.resolve(tenant).pages()) {
             String path = page.path();
@@ -218,16 +190,9 @@ public class StaticSiteGenerator {
             LocaleContext.set(new LocaleResolution(locale, path));
             OfflineWebContext ctx = newContext(locale);
             ctx.setVariable("page", page);
-            // 与 PreviewController.page 对齐:为通用页面(如 /info)注入全量产品/新闻列表,
+            // 与 SitePageController/PreviewController.page 对齐:注入全量内容列表 + categories,
             // 使模板内按 categorySlug 过滤的板块在线上/预览/静态三路渲染一致。
-            ctx.setVariable("products", productService.listForDisplay(locale, defaultLocale).stream()
-                    .map(ProductView::from).toList());
-            ctx.setVariable("news", articleService.listForDisplay(locale, defaultLocale).stream()
-                    .map(ArticleView::from).toList());
-            // 视频:与产品同构,为通用页面注入全量视频列表(线上/预览/静态三路一致)。
-            ctx.setVariable("videos", videoService.listForDisplay(locale, defaultLocale).stream()
-                    .map(VideoView::from).toList());
-            ctx.setVariable("categories", categoryService.selectAll());
+            frontModel.applyStaticPage(ctxToModel(ctx), locale, defaultLocale);
 
             seoService.resolveView(path, null, locale, defaultLocale,
                     new SeoFallback(page.label(), "", "", baseUrl + localePrefix + path))
@@ -238,111 +203,93 @@ public class StaticSiteGenerator {
         }
     }
 
-    /** TASK-1204:产品列表(分页)+ 详情。 */
-    public void generateProducts(Tenant tenant, String locale, String defaultLocale, String localePrefix,
-                                 String baseUrl, Path outputDir, Path releaseDir) throws IOException {
-        List<ResolvedProduct> resolved = productService.listForDisplay(locale, defaultLocale);
-        List<ProductView> views = resolved.stream().map(ProductView::from).toList();
-        List<ProductService.CategoryView> categories =
-                productService.listCategoryViews(locale, defaultLocale);
+    /** TASK-1204:产品列表(分页)+ 详情。共用流程见 {@link #generateSection},此处仅提供产品差异。 */
+    private void generateProducts(Tenant tenant, String locale, String defaultLocale, String localePrefix,
+                                  String baseUrl, Path outputDir) throws IOException {
+        generateSection(tenant, locale, defaultLocale, localePrefix, baseUrl, outputDir,
+                new SectionSpec("products", "products", "allProducts", "Products",
+                        "product", "product-detail", SeoConfigService.PRODUCT,
+                        productService.listForDisplay(locale, defaultLocale).stream()
+                                .map(r -> new DetailItem(r.product().getId(), r.product().getSlug(),
+                                        ProductView.from(r)))
+                                .toList(),
+                        productService.listCategoryViews(locale, defaultLocale)));
+    }
+
+    /** TASK-1205:新闻列表(分页)+ 详情。共用流程见 {@link #generateSection},此处仅提供新闻差异。 */
+    private void generateNews(Tenant tenant, String locale, String defaultLocale, String localePrefix,
+                              String baseUrl, Path outputDir) throws IOException {
+        generateSection(tenant, locale, defaultLocale, localePrefix, baseUrl, outputDir,
+                new SectionSpec("news", "news", "allNews", "News",
+                        "article", "news-detail", SeoConfigService.ARTICLE,
+                        articleService.listForDisplay(locale, defaultLocale).stream()
+                                .map(r -> new DetailItem(r.article().getId(), r.article().getSlug(),
+                                        ArticleView.from(r)))
+                                .toList(),
+                        articleService.listCategoryViews(locale, defaultLocale)));
+    }
+
+    /**
+     * 板块(products/news)列表分页 + 详情的共用静态生成流程,差异经 {@link SectionSpec} 注入:
+     * 列表产出 {@code {name}/index.html} 跳板页与 {@code {name}/page/{n}/index.html}
+     * (切片列表/全量列表/分类/分页变量),详情产出 {@code {name}/{slug}/index.html}
+     * (SEO 按 (pageType, id) 解析,缺失回退视图字段)。
+     */
+    private void generateSection(Tenant tenant, String locale, String defaultLocale, String localePrefix,
+                                 String baseUrl, Path outputDir, SectionSpec spec) throws IOException {
+        List<ContentView> views = spec.items().stream().map(DetailItem::view).toList();
         int pages = pageCount(views.size());
 
-        // products/index.html → 重定向到 page/1/
-        writeRedirect(outputDir, "products/index.html",
-                localePrefix + "/products/page/1/", baseUrl);
+        // {name}/index.html → 重定向到 page/1/
+        writeRedirect(outputDir, spec.name() + "/index.html",
+                localePrefix + "/" + spec.name() + "/page/1/", baseUrl);
 
-        // 列表分页:products/page/{n}/index.html
+        // 列表分页:{name}/page/{n}/index.html
         for (int n = 1; n <= pages; n++) {
-            List<ProductView> slice = views.subList((n - 1) * pageSize,
+            List<ContentView> slice = views.subList((n - 1) * pageSize,
                     Math.min(n * pageSize, views.size()));
-            String pagePath = "/products/page/" + n + "/";
+            String pagePath = "/" + spec.name() + "/page/" + n + "/";
             LocaleContext.set(new LocaleResolution(locale, pagePath));
             OfflineWebContext ctx = newContext(locale);
-            ctx.setVariable("products", slice);
-            ctx.setVariable("allProducts", views);
-            ctx.setVariable("categories", categories);
-            applyPagination(ctx, n, pages, localePrefix, "/products/page/");
-            seoService.resolveView("/products", null, locale, defaultLocale,
-                    new SeoFallback("Products", "", "", baseUrl + localePrefix + pagePath))
+            ctx.setVariable(spec.listKey(), slice);
+            ctx.setVariable(spec.allKey(), views);
+            ctx.setVariable("categories", spec.categories());
+            applyPagination(ctx, n, pages, localePrefix, "/" + spec.name() + "/page/");
+            seoService.resolveView("/" + spec.name(), null, locale, defaultLocale,
+                    new SeoFallback(spec.listSeoTitle(), "", "", baseUrl + localePrefix + pagePath))
                     .applyTo(ctxToModel(ctx));
             applyCommon(ctx, tenant, locale, localePrefix);
-            write(outputDir, "products/page/" + n + "/index.html",
-                    templateEngine.process(manifestResolver.template(tenant, "products"), ctx));
+            write(outputDir, spec.name() + "/page/" + n + "/index.html",
+                    templateEngine.process(manifestResolver.template(tenant, spec.name()), ctx));
         }
 
-        // 详情:products/{slug}/index.html
-        for (ResolvedProduct rp : resolved) {
-            String slug = rp.product().getSlug();
-            String detailPath = "/products/" + slug + "/";
+        // 详情:{name}/{slug}/index.html
+        for (DetailItem item : spec.items()) {
+            String detailPath = "/" + spec.name() + "/" + item.slug() + "/";
             LocaleContext.set(new LocaleResolution(locale, detailPath));
             OfflineWebContext ctx = newContext(locale);
-            ProductView product = ProductView.from(rp);
-            ctx.setVariable("product", product);
-            String fbTitle = product.seoTitle() != null ? product.seoTitle() : product.name();
-            String fbDesc = product.seoDescription() != null ? product.seoDescription()
-                    : (product.subtitle() != null ? product.subtitle() : "");
-            seoService.resolveView(SeoConfigService.PRODUCT, rp.product().getId(), locale,
-                    defaultLocale,
-                    new SeoFallback(fbTitle, fbDesc, product.cover(),
-                            baseUrl + localePrefix + detailPath)).applyTo(ctxToModel(ctx));
+            ctx.setVariable(spec.detailKey(), item.view());
+            seoService.resolveView(spec.detailPageType(), item.id(), locale, defaultLocale,
+                    SeoFallback.forDetail(item.view(), baseUrl + localePrefix + detailPath))
+                    .applyTo(ctxToModel(ctx));
             applyCommon(ctx, tenant, locale, localePrefix);
-            write(outputDir, "products/" + slug + "/index.html",
-                    templateEngine.process(manifestResolver.template(tenant, "product-detail"), ctx));
+            write(outputDir, spec.name() + "/" + item.slug() + "/index.html",
+                    templateEngine.process(manifestResolver.template(tenant, spec.detailTemplate()), ctx));
         }
     }
 
-    /** TASK-1205:新闻列表(分页)+ 详情。 */
-    public void generateNews(Tenant tenant, String locale, String defaultLocale, String localePrefix,
-                             String baseUrl, Path outputDir, Path releaseDir) throws IOException {
-        List<ResolvedArticle> resolved = articleService.listForDisplay(locale, defaultLocale);
-        List<ArticleView> views = resolved.stream().map(ArticleView::from).toList();
-        List<ArticleService.CategoryView> categories =
-                articleService.listCategoryViews(locale, defaultLocale);
-        int pages = pageCount(views.size());
+    /** 详情条目:主键(SEO page_id)、slug(路径段)、视图(模板变量与 SEO 回退来源)。 */
+    private record DetailItem(Long id, String slug, ContentView view) {
+    }
 
-        writeRedirect(outputDir, "news/index.html",
-                localePrefix + "/news/page/1/", baseUrl);
-
-        for (int n = 1; n <= pages; n++) {
-            List<ArticleView> slice = views.subList((n - 1) * pageSize,
-                    Math.min(n * pageSize, views.size()));
-            String pagePath = "/news/page/" + n + "/";
-            LocaleContext.set(new LocaleResolution(locale, pagePath));
-            OfflineWebContext ctx = newContext(locale);
-            ctx.setVariable("news", slice);
-            ctx.setVariable("allNews", views);
-            ctx.setVariable("categories", categories);
-            applyPagination(ctx, n, pages, localePrefix, "/news/page/");
-            seoService.resolveView("/news", null, locale, defaultLocale,
-                    new SeoFallback("News", "", "", baseUrl + localePrefix + pagePath))
-                    .applyTo(ctxToModel(ctx));
-            applyCommon(ctx, tenant, locale, localePrefix);
-            write(outputDir, "news/page/" + n + "/index.html",
-                    templateEngine.process(manifestResolver.template(tenant, "news"), ctx));
-        }
-
-        for (ResolvedArticle ra : resolved) {
-            String slug = ra.article().getSlug();
-            String detailPath = "/news/" + slug + "/";
-            LocaleContext.set(new LocaleResolution(locale, detailPath));
-            OfflineWebContext ctx = newContext(locale);
-            ArticleView article = ArticleView.from(ra);
-            ctx.setVariable("article", article);
-            String fbTitle = article.seoTitle() != null ? article.seoTitle() : article.title();
-            String fbDesc = article.seoDescription() != null ? article.seoDescription()
-                    : (article.summary() != null ? article.summary() : "");
-            seoService.resolveView(SeoConfigService.ARTICLE, ra.article().getId(), locale,
-                    defaultLocale,
-                    new SeoFallback(fbTitle, fbDesc, article.cover(),
-                            baseUrl + localePrefix + detailPath)).applyTo(ctxToModel(ctx));
-            applyCommon(ctx, tenant, locale, localePrefix);
-            write(outputDir, "news/" + slug + "/index.html",
-                    templateEngine.process(manifestResolver.template(tenant, "news-detail"), ctx));
-        }
+    /** 板块静态生成的全部差异输入(products/news);共用流程见 {@link #generateSection}。 */
+    private record SectionSpec(String name, String listKey, String allKey, String listSeoTitle,
+                               String detailKey, String detailTemplate, String detailPageType,
+                               List<DetailItem> items, List<CategoryView> categories) {
     }
 
     /** TASK-1206:sitemap.xml——含各语种镜像 URL(默认语种无前缀,其余带 /{locale}/ 前缀)。 */
-    public void generateSitemap(Tenant tenant, ThemeManifest manifest, String baseUrl, Path releaseDir) throws IOException {
+    private void generateSitemap(ThemeManifest manifest, String baseUrl, Path releaseDir) throws IOException {
         String defaultLocale = manifest.defaultLocale();
         StringBuilder sb = new StringBuilder(1024);
         sb.append("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n");
@@ -353,27 +300,19 @@ public class StaticSiteGenerator {
                 String path = page.path();
                 appendUrl(sb, baseUrl + prefix + (path.equals("/") ? "/" : path + "/"));
             }
-            List<ResolvedProduct> products = productService.listForDisplay(locale, defaultLocale);
-            int productPages = pageCount(products.size());
-            for (int n = 1; n <= productPages; n++) {
-                appendUrl(sb, baseUrl + prefix + "/products/page/" + n + "/");
-            }
-            products.forEach(p -> appendUrl(sb,
-                    baseUrl + prefix + "/products/" + esc(p.product().getSlug()) + "/"));
-            List<ResolvedArticle> articles = articleService.listForDisplay(locale, defaultLocale);
-            int newsPages = pageCount(articles.size());
-            for (int n = 1; n <= newsPages; n++) {
-                appendUrl(sb, baseUrl + prefix + "/news/page/" + n + "/");
-            }
-            articles.forEach(a -> appendUrl(sb,
-                    baseUrl + prefix + "/news/" + esc(a.article().getSlug()) + "/"));
+            appendSectionUrls(sb, baseUrl, prefix, "products", productService
+                    .listForDisplay(locale, defaultLocale).stream()
+                    .map(p -> p.product().getSlug()).toList());
+            appendSectionUrls(sb, baseUrl, prefix, "news", articleService
+                    .listForDisplay(locale, defaultLocale).stream()
+                    .map(a -> a.article().getSlug()).toList());
         }
         sb.append("</urlset>");
         write(releaseDir, "sitemap.xml", sb.toString());
     }
 
     /** TASK-1206:robots.txt。 */
-    public void generateRobots(Tenant tenant, String baseUrl, Path releaseDir) throws IOException {
+    private void generateRobots(String baseUrl, Path releaseDir) throws IOException {
         String body = "User-agent: *\n" +
                 "Allow: /\n" +
                 "\n" +
@@ -396,8 +335,20 @@ public class StaticSiteGenerator {
         ctx.setVariable("nextLink", page < totalPages ? localePrefix + basePath + (page + 1) + "/" : null);
     }
 
+    /** sitemap 板块 URL:列表分页页 + 详情页(products/news 共用同一形状;videos 不入 sitemap)。 */
+    private void appendSectionUrls(StringBuilder sb, String baseUrl, String prefix,
+                                   String section, List<String> slugs) {
+        int pages = pageCount(slugs.size());
+        for (int n = 1; n <= pages; n++) {
+            appendUrl(sb, baseUrl + prefix + "/" + section + "/page/" + n + "/");
+        }
+        for (String slug : slugs) {
+            appendUrl(sb, baseUrl + prefix + "/" + section + "/" + esc(slug) + "/");
+        }
+    }
+
     private Path releaseDir(String tenantCode, String version) {
-        return Paths.get(wwwRoot).resolve(tenantCode.toString()).resolve("releases").resolve(version);
+        return Paths.get(wwwRoot).resolve(tenantCode).resolve("releases").resolve(version);
     }
 
     /**
@@ -441,14 +392,7 @@ public class StaticSiteGenerator {
 
     /** 租户 base URL:取主域名,默认 https。 */
     private String baseUrl(Tenant tenant) {
-        List<TenantDomain> domains = domainService.listByTenant();
-        String host = domains.stream()
-                .filter(d -> d.getIsPrimary() != null && d.getIsPrimary() == 1)
-                .map(TenantDomain::getDomain)
-                .findFirst()
-                .or(() -> domains.stream().map(TenantDomain::getDomain).findFirst())
-                .orElse(tenant.getCode() + ".invalid");
-        return "https://" + host;
+        return "https://" + domainService.primaryHost().orElse(tenant.getCode() + ".invalid");
     }
 
     private OfflineWebContext newContext(String locale) {
@@ -467,7 +411,7 @@ public class StaticSiteGenerator {
         // themeId 供模板片段引用 ~{themes/__${themeId}__/fragments/...},与 SiteCommonAttributes 一致。
         ctx.setVariable("themeId", themeResolver.resolveTheme(tenant));
         ctx.setVariable("localePrefix", localePrefix);
-        ctx.setVariable("languages", buildLanguageOptions(tenant, locale, localePrefix));
+        ctx.setVariable("languages", languageOptions(tenant));
     }
 
     private String defaultLocaleOf(Tenant tenant) {
@@ -479,35 +423,15 @@ public class StaticSiteGenerator {
     }
 
     /**
-     * 静态页语言切换链接。默认语种无前缀(如 {@code /products/page/1/}),
-     * 其余语种带小写前缀(如 {@code /zh-cn/products/page/1/}),与前台 SiteCommonAttributes 一致。
-     * 单语言主题返回空列表(language 片段整体不渲染)。
+     * 静态页语言切换链接(与前台 SiteCommonAttributes 共用 {@link LanguageOptions} 构造);
+     * 主题清单解析失败回退空列表(language 片段整体不渲染)。
      */
-    private List<LanguageOption> buildLanguageOptions(Tenant tenant, String locale, String localePrefix) {
-        ThemeManifest manifest;
+    private List<LanguageOption> languageOptions(Tenant tenant) {
         try {
-            manifest = manifestResolver.resolve(tenant);
+            return LanguageOptions.forManifest(manifestResolver.resolve(tenant));
         } catch (Exception e) {
             return List.of();
         }
-        if (!manifest.isMultiLanguage()) {
-            return List.of();
-        }
-        String effective = LocaleContext.get().map(LocaleResolution::effectivePath).orElse("/");
-        String defaultLocale = manifest.defaultLocale();
-        List<LanguageOption> options = new ArrayList<>();
-        for (String lang : manifest.locales()) {
-            String path = lang.equals(defaultLocale)
-                    ? effective
-                    : "/" + lang.toLowerCase(Locale.ROOT) + effective;
-            options.add(new LanguageOption(lang, label(lang), path));
-        }
-        return options;
-    }
-
-    /** 语言展示文案;派生自 {@link SupportedLanguage}(新增语言改一处)。 */
-    private static String label(String lang) {
-        return SupportedLanguage.labelOf(lang);
     }
 
     /**

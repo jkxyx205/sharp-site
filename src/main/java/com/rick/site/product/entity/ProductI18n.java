@@ -3,6 +3,8 @@ package com.rick.site.product.entity;
 import com.rick.db.repository.Column;
 import com.rick.db.repository.Table;
 import com.rick.db.repository.model.BaseEntity;
+import com.rick.site.common.model.I18nRow;
+import com.rick.site.common.model.RichText;
 import jakarta.validation.constraints.NotBlank;
 import lombok.AccessLevel;
 import lombok.Getter;
@@ -27,7 +29,7 @@ import org.hibernate.validator.constraints.Length;
 @FieldDefaults(level = AccessLevel.PRIVATE)
 @SuperBuilder
 @Table(value = "product_i18n", comment = "产品多语言")
-public class ProductI18n extends BaseEntity<Long> {
+public class ProductI18n extends BaseEntity<Long> implements I18nRow, RichText {
 
     @Column(nullable = false, comment = "产品ID")
     Long productId;

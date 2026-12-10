@@ -1,6 +1,5 @@
 package com.rick.site.admin.web;
 
-import com.rick.site.i18n.service.DefaultLocaleResolver;
 import com.rick.site.seo.entity.SeoConfig;
 import com.rick.site.seo.service.SeoConfigService;
 import com.rick.site.tenant.context.TenantContext;
@@ -33,14 +32,14 @@ import java.util.List;
 public class AdminSeoController {
 
     private final SeoConfigService seoConfigService;
-    private final DefaultLocaleResolver localeResolver;
+    private final AdminFormSupport formSupport;
     private final ThemeManifestResolver manifestResolver;
 
     public AdminSeoController(SeoConfigService seoConfigService,
-                             DefaultLocaleResolver localeResolver,
+                             AdminFormSupport formSupport,
                              ThemeManifestResolver manifestResolver) {
         this.seoConfigService = seoConfigService;
-        this.localeResolver = localeResolver;
+        this.formSupport = formSupport;
         this.manifestResolver = manifestResolver;
     }
 
@@ -67,7 +66,7 @@ public class AdminSeoController {
                        @RequestParam(required = false) Long pageId,
                        @RequestParam(required = false) String lang,
                        Model model) {
-        String language = (lang == null || lang.isBlank()) ? localeResolver.defaultLanguage() : lang;
+        String language = formSupport.langOrDefault(lang);
         SeoConfig config = seoConfigService.find(pageType, pageId, language).orElseGet(() -> {
             SeoConfig c = new SeoConfig();
             c.setPageType(pageType);
@@ -80,12 +79,11 @@ public class AdminSeoController {
         ThemePageSeo defaultSeo = pages().stream()
                 .filter(p -> pageType.equals(p.path()))
                 .findFirst()
-                .flatMap(p -> p.seoFor(language, localeResolver.defaultLanguage()))
+                .flatMap(p -> p.seoFor(language, formSupport.defaultLanguage()))
                 .orElse(null);
         model.addAttribute("config", config);
         model.addAttribute("currentLang", language);
-        model.addAttribute("languages", localeResolver.supportedLanguages());
-        model.addAttribute("defaultLanguage", localeResolver.defaultLanguage());
+        formSupport.addLanguages(model);
         model.addAttribute("pages", pages());
         model.addAttribute("defaultSeo", defaultSeo);
         return "admin/seo-form";

@@ -2,6 +2,7 @@ package com.rick.site.tenant.service;
 
 import com.rick.common.http.exception.BizException;
 import com.rick.db.plugin.BaseServiceImpl;
+import com.rick.site.common.util.Queries;
 import com.rick.site.i18n.service.I18nService;
 import com.rick.site.tenant.context.TenantContext;
 import com.rick.site.tenant.dao.TenantConfigDAO;
@@ -47,7 +48,7 @@ public class TenantConfigService extends BaseServiceImpl<TenantConfigDAO, Tenant
     /** 加载当前上下文租户的企业信息(tenant_id 由 DatabaseConfig 统一追加)。 */
     public Optional<TenantConfig> findByTenant() {
         List<TenantConfig> found = baseDAO.select("1=1", Map.of());
-        return found.isEmpty() ? Optional.empty() : Optional.of(found.get(0));
+        return Queries.firstOrEmpty(found);
     }
 
     /**
@@ -93,7 +94,7 @@ public class TenantConfigService extends BaseServiceImpl<TenantConfigDAO, Tenant
         List<TenantConfigI18n> found = i18nDAO.select(
                 "tenant_config_id = :configId AND language = :language",
                 Map.of("configId", configId, "language", language));
-        return found.isEmpty() ? Optional.empty() : Optional.of(found.get(0));
+        return Queries.firstOrEmpty(found);
     }
 
     /**

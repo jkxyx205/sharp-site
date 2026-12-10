@@ -2,14 +2,12 @@ package com.rick.site.admin.web;
 
 import com.rick.site.admin.security.AdminPrincipal;
 import com.rick.site.tenant.context.TenantContext;
-import com.rick.site.tenant.entity.TenantDomain;
 import com.rick.site.tenant.service.TenantDomainService;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ModelAttribute;
 
 import java.security.Principal;
-import java.util.List;
 
 /**
  * 为所有后台控制器注入顶栏所需公共模型:username / tenantName / tenantSiteUrl。
@@ -41,13 +39,6 @@ public class AdminGlobalModel {
 
     /** 主域名(无则取第一个,再无则空)拼 https://,与 StaticSiteGenerator.baseUrl 同口径。 */
     private String primarySiteUrl() {
-        List<TenantDomain> domains = domainService.listByTenant();
-        String host = domains.stream()
-                .filter(d -> d.getIsPrimary() != null && d.getIsPrimary() == 1)
-                .map(TenantDomain::getDomain)
-                .findFirst()
-                .or(() -> domains.stream().map(TenantDomain::getDomain).findFirst())
-                .orElse("");
-        return host.isEmpty() ? "" : "https://" + host;
+        return domainService.primaryHost().map(host -> "https://" + host).orElse("");
     }
 }

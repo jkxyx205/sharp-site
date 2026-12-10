@@ -1,6 +1,7 @@
 package com.rick.site.publish.service;
 
 import com.rick.db.plugin.BaseServiceImpl;
+import com.rick.site.common.util.Queries;
 import com.rick.site.publish.dao.PublishRecordDAO;
 import com.rick.site.publish.entity.PublishRecord;
 import org.springframework.stereotype.Service;
@@ -76,7 +77,7 @@ public class PublishRecordService extends BaseServiceImpl<PublishRecordDAO, Publ
     /** 按 version 查(租户内)。 */
     public Optional<PublishRecord> findByVersion(String version) {
         List<PublishRecord> found = baseDAO.select("version = :version", Map.of("version", version));
-        return found.isEmpty() ? Optional.empty() : Optional.of(found.get(0));
+        return Queries.firstOrEmpty(found);
     }
 
     /**

@@ -1,7 +1,6 @@
 package com.rick.site.admin.web;
 
 import com.rick.common.http.exception.BizException;
-import com.rick.site.i18n.service.DefaultLocaleResolver;
 import com.rick.site.tenant.entity.TenantConfig;
 import com.rick.site.tenant.entity.TenantConfigI18n;
 import com.rick.site.tenant.service.TenantConfigService;
@@ -31,25 +30,24 @@ import java.util.Map;
 public class AdminTenantConfigController {
 
     private final TenantConfigService tenantConfigService;
-    private final DefaultLocaleResolver localeResolver;
+    private final AdminFormSupport formSupport;
 
     public AdminTenantConfigController(TenantConfigService tenantConfigService,
-                                       DefaultLocaleResolver localeResolver) {
+                                       AdminFormSupport formSupport) {
         this.tenantConfigService = tenantConfigService;
-        this.localeResolver = localeResolver;
+        this.formSupport = formSupport;
     }
 
     @GetMapping
     public String form(@RequestParam(required = false) String lang, Model model) {
-        String language = (lang == null || lang.isBlank()) ? localeResolver.defaultLanguage() : lang;
+        String language = formSupport.langOrDefault(lang);
         TenantConfig config = tenantConfigService.findByTenant().orElseGet(TenantConfig::new);
         Map<String, TenantConfigI18n> i18nMap = (config.getId() != null)
                 ? tenantConfigService.loadI18nMap(config.getId()) : Map.of();
         model.addAttribute("config", config);
         model.addAttribute("i18nMap", i18nMap);
         model.addAttribute("currentLang", language);
-        model.addAttribute("languages", localeResolver.supportedLanguages());
-        model.addAttribute("defaultLanguage", localeResolver.defaultLanguage());
+        formSupport.addLanguages(model);
         return "admin/company-form";
     }
 

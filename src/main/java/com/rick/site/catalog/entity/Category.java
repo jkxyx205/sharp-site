@@ -2,6 +2,7 @@ package com.rick.site.catalog.entity;
 
 import com.rick.db.repository.Column;
 import com.rick.db.repository.Table;
+import com.rick.site.common.model.Slugged;
 import com.rick.site.common.model.TenantBaseEntity;
 import jakarta.validation.constraints.NotBlank;
 import lombok.AccessLevel;
@@ -26,7 +27,7 @@ import org.hibernate.validator.constraints.Length;
 @FieldDefaults(level = AccessLevel.PRIVATE)
 @SuperBuilder
 @Table(value = "category", comment = "分类")
-public class Category extends TenantBaseEntity<Long> {
+public class Category extends TenantBaseEntity<Long> implements Slugged {
 
     @NotBlank
     @Length(max = 50)

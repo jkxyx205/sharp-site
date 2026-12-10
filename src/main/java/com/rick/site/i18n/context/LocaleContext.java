@@ -30,6 +30,11 @@ public final class LocaleContext {
         return Optional.ofNullable(HOLDER.get());
     }
 
+    /** 当前解析结果;无上下文时以 {@code (language, effectivePath)} 兜底。 */
+    public static LocaleResolution getOr(String language, String effectivePath) {
+        return get().orElseGet(() -> new LocaleResolution(language, effectivePath));
+    }
+
     public static String requireLanguage() {
         return get().map(LocaleResolution::language)
                 .orElseThrow(() -> new IllegalStateException("当前请求未解析到语言"));

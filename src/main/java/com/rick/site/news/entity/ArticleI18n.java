@@ -3,6 +3,8 @@ package com.rick.site.news.entity;
 import com.rick.db.repository.Column;
 import com.rick.db.repository.Table;
 import com.rick.db.repository.model.BaseEntity;
+import com.rick.site.common.model.I18nRow;
+import com.rick.site.common.model.RichText;
 import jakarta.validation.constraints.NotBlank;
 import lombok.AccessLevel;
 import lombok.Getter;
@@ -26,7 +28,7 @@ import org.hibernate.validator.constraints.Length;
 @FieldDefaults(level = AccessLevel.PRIVATE)
 @SuperBuilder
 @Table(value = "article_i18n", comment = "新闻多语言")
-public class ArticleI18n extends BaseEntity<Long> {
+public class ArticleI18n extends BaseEntity<Long> implements I18nRow, RichText {
 
     @Column(nullable = false, comment = "文章ID")
     Long articleId;

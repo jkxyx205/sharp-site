@@ -1,5 +1,6 @@
 package com.rick.site.news.dto;
 
+import com.rick.site.common.model.ContentView;
 import com.rick.site.news.entity.Article;
 import com.rick.site.news.entity.ArticleI18n;
 import com.rick.site.news.service.ArticleService.ResolvedArticle;
@@ -17,7 +18,19 @@ import java.time.LocalDateTime;
 public record ArticleView(String slug, String cover, String author, LocalDateTime publishTime,
                           String title, String summary, String content,
                           String seoTitle, String seoDescription,
-                          String categorySlug, String categoryName) {
+                          String categorySlug, String categoryName) implements ContentView {
+
+    /** 展示标题 = 文章标题(ContentView,SEO 回退用)。 */
+    @Override
+    public String displayTitle() {
+        return title;
+    }
+
+    /** 展示副标题 = 摘要(ContentView,SEO 回退用)。 */
+    @Override
+    public String displaySubtitle() {
+        return summary;
+    }
 
     /** 从解析结果构建;i18n 缺失时 title 回退为 slug,其余为 null。 */
     public static ArticleView from(ResolvedArticle resolved) {

@@ -1,10 +1,8 @@
 package com.rick.site.web;
 
-import com.rick.site.i18n.SupportedLanguage;
 import com.rick.site.i18n.context.LocaleContext;
-import com.rick.site.i18n.model.LanguageOption;
-import com.rick.site.i18n.model.LocaleResolution;
 import com.rick.site.i18n.service.DefaultLocaleResolver;
+import com.rick.site.i18n.service.LanguageOptions;
 import com.rick.site.tenant.context.TenantContext;
 import com.rick.site.tenant.dto.TenantConfigView;
 import com.rick.site.tenant.entity.Tenant;
@@ -17,8 +15,6 @@ import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ModelAttribute;
 
-import java.util.ArrayList;
-import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 
@@ -94,33 +90,7 @@ public class SiteCommonAttributes {
             localePrefix = "/" + currentLanguage.toLowerCase(Locale.ROOT);
         }
         model.addAttribute("localePrefix", localePrefix);
-        model.addAttribute("languages", buildLanguageOptions(tenant, manifest));
-    }
-
-    /**
-     * 构造当前页各语言切换链接。默认语种无前缀(如 {@code /products}),
-     * 其他语种带小写前缀(如 {@code /zh-cn/products},匹配路由 {@code /[a-z]{2}-[a-z]{2}}/...)。
-     * 单语言主题不渲染切换(返回空列表)。
-     */
-    private List<LanguageOption> buildLanguageOptions(Tenant tenant, ThemeManifest manifest) {
-        if (!manifest.isMultiLanguage()) {
-            return List.of();
-        }
-        LocaleResolution loc = LocaleContext.get().orElse(null);
-        String effective = (loc != null) ? loc.effectivePath() : "/";
-        String defaultLanguage = manifest.defaultLocale();
-        List<LanguageOption> options = new ArrayList<>();
-        for (String lang : manifest.locales()) {
-            String path = lang.equals(defaultLanguage)
-                    ? effective
-                    : "/" + lang.toLowerCase(Locale.ROOT) + effective;
-            options.add(new LanguageOption(lang, label(lang), path));
-        }
-        return options;
-    }
-
-    /** 语言展示文案;派生自 {@link SupportedLanguage}(新增语言改一处)。 */
-    private static String label(String lang) {
-        return SupportedLanguage.labelOf(lang);
+        // 语言切换链接与静态生成共用同一构造逻辑(见 LanguageOptions)。
+        model.addAttribute("languages", LanguageOptions.forManifest(manifest));
     }
 }

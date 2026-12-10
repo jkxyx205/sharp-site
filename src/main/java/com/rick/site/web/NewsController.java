@@ -1,6 +1,6 @@
 package com.rick.site.web;
 
-import com.rick.common.http.exception.BizException;
+import com.rick.site.common.util.WebErrors;
 import com.rick.site.i18n.context.LocaleContext;
 import com.rick.site.i18n.model.LocaleResolution;
 import com.rick.site.news.dto.ArticleView;
@@ -12,11 +12,10 @@ import com.rick.site.tenant.context.TenantContext;
 import com.rick.site.tenant.entity.Tenant;
 import com.rick.site.theme.service.ThemeManifestResolver;
 import jakarta.servlet.http.HttpServletRequest;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.server.ResponseStatusException;
+import org.springframework.web.bind.annotation.PathVariable;
 
 import java.util.List;
 
@@ -48,8 +47,7 @@ public class NewsController {
     public String list(HttpServletRequest request, Model model) {
         Tenant tenant = TenantContext.require();
         String dl = manifestResolver.defaultLocale(tenant);
-        LocaleResolution loc = LocaleContext.get()
-                .orElseGet(() -> new LocaleResolution(dl, "/news"));
+        LocaleResolution loc = LocaleContext.getOr(dl, "/news");
         List<ArticleView> news = articleService.listForDisplay(
                         loc.language(), dl).stream()
                 .map(ArticleView::from).toList();
@@ -62,27 +60,18 @@ public class NewsController {
     }
 
     @GetMapping(value = {"/news/{slug}", "/{locale:[a-z]{2}-[a-z]{2}}/news/{slug}"})
-    public String detail(@org.springframework.web.bind.annotation.PathVariable String slug,
+    public String detail(@PathVariable String slug,
                           HttpServletRequest request, Model model) {
         Tenant tenant = TenantContext.require();
         String dl = manifestResolver.defaultLocale(tenant);
-        LocaleResolution loc = LocaleContext.get()
-                .orElseGet(() -> new LocaleResolution(dl, "/news/" + slug));
-        ResolvedArticle resolved;
-        try {
-            resolved = articleService.resolveForDisplay(
-                    slug, loc.language(), dl);
-        } catch (BizException e) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, e.getMessage(), e);
-        }
+        LocaleResolution loc = LocaleContext.getOr(dl, "/news/" + slug);
+        ResolvedArticle resolved = WebErrors.or404(
+                () -> articleService.resolveForDisplay(slug, loc.language(), dl));
         ArticleView article = ArticleView.from(resolved);
         model.addAttribute("article", article);
-        String fbTitle = article.seoTitle() != null ? article.seoTitle() : article.title();
-        String fbDesc = article.seoDescription() != null ? article.seoDescription()
-                : (article.summary() != null ? article.summary() : "");
         seoService.resolveView(SeoConfigService.ARTICLE, resolved.article().getId(),
                 loc.language(), dl,
-                new SeoFallback(fbTitle, fbDesc, article.cover(), request.getRequestURL().toString())).applyTo(model);
+                SeoFallback.forDetail(article, request.getRequestURL().toString())).applyTo(model);
         return manifestResolver.template(tenant, "news-detail");
     }
 }

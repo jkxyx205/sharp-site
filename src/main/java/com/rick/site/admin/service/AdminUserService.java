@@ -3,6 +3,7 @@ package com.rick.site.admin.service;
 import com.rick.db.plugin.BaseServiceImpl;
 import com.rick.site.admin.dao.AdminUserDAO;
 import com.rick.site.admin.entity.AdminUser;
+import com.rick.site.common.util.Queries;
 import com.rick.site.tenant.context.TenantContext;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -48,6 +49,6 @@ public class AdminUserService extends BaseServiceImpl<AdminUserDAO, AdminUser, L
     /** 按用户名查当前上下文租户的管理员(tenant_id 由框架追加)。 */
     public Optional<AdminUser> findByUsername(String username) {
         List<AdminUser> found = baseDAO.select("username = :username", Map.of("username", username));
-        return found.isEmpty() ? Optional.empty() : Optional.of(found.get(0));
+        return Queries.firstOrEmpty(found);
     }
 }

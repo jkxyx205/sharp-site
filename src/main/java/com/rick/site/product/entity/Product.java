@@ -2,6 +2,8 @@ package com.rick.site.product.entity;
 
 import com.rick.db.repository.Column;
 import com.rick.db.repository.Table;
+import com.rick.site.common.model.Categorized;
+import com.rick.site.common.model.Slugged;
 import com.rick.site.common.model.TenantBaseEntity;
 import jakarta.validation.constraints.NotBlank;
 import lombok.AccessLevel;
@@ -26,7 +28,7 @@ import org.hibernate.validator.constraints.Length;
 @FieldDefaults(level = AccessLevel.PRIVATE)
 @SuperBuilder
 @Table(value = "product", comment = "产品")
-public class Product extends TenantBaseEntity<Long> {
+public class Product extends TenantBaseEntity<Long> implements Slugged, Categorized {
 
     @Column(comment = "分类ID")
     Long categoryId;
